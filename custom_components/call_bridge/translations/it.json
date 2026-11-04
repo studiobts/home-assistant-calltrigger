@@ -1,0 +1,53 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Abilita Call Bridge. Chiamate, dispositivi e schermate si configurano dal pannello Call Bridge nella barra laterale."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Già configurato. È possibile una sola configurazione."
+    }
+  },
+  "services": {
+    "trigger_call": {
+      "name": "Avvia chiamata",
+      "description": "Avvia una chiamata configurata sui dispositivi destinatari.",
+      "fields": {
+        "call_id": {
+          "name": "Chiamata",
+          "description": "ID della chiamata definita nel pannello Call Bridge."
+        },
+        "variables": {
+          "name": "Variabili",
+          "description": "Valori disponibili nei template della chiamata."
+        },
+        "overrides": {
+          "name": "Sostituzioni",
+          "description": "Valori che sostituiscono quelli configurati solo per questa chiamata, es. camera_entity."
+        }
+      }
+    },
+    "cancel_call": {
+      "name": "Annulla chiamata",
+      "description": "Interrompe le chiamate in corso di una definizione su tutti i dispositivi.",
+      "fields": {
+        "call_id": {
+          "name": "Chiamata",
+          "description": "ID della chiamata definita nel pannello Call Bridge."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Call Bridge non è caricato."
+    },
+    "unknown_call": {
+      "message": "Chiamata sconosciuta: {call_id}."
+    },
+    "call_disabled": {
+      "message": "La chiamata {call_id} è disabilitata."
+    }
+  }
+}

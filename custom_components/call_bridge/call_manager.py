@@ -1,0 +1,391 @@
+"""Lifecycle of the calls.
+
+    ringing ──answer──▶ answered ──hangup──▶ ended
+       │
+       ├── every device declined ──▶ declined
+       ├── timeout (after escalation) ──▶ missed
+       └── cancel (service / automation) ──▶ cancelled
+
+The definition used by a call is copied when the call starts, so editing it in
+the panel does not change calls that are already ringing.
+"""
+
+from __future__ import annotations
+
+from collections import deque
+from collections.abc import Callable
+import copy
+import json
+import logging
+import secrets
+import time
+from typing import Any
+
+from homeassistant.core import Context, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.event import async_call_later
+from homeassistant.util import dt as dt_util
+
+from . import data_sources
+from .const import (
+    DEFAULT_COOLDOWN,
+    DEFAULT_RING_TIMEOUT,
+    EVENT_ACTION_EXECUTED,
+    EVENT_CALL_ANSWERED,
+    EVENT_CALL_DECLINED,
+    EVENT_CALL_ENDED,
+    EVENT_CALL_MISSED,
+    EVENT_CALL_STARTED,
+    HISTORY_SIZE,
+    IMAGE_RETENTION,
+    PUSH_CALL_CANCELLED,
+    PUSH_INCOMING_CALL,
+)
+from .devices import DeviceManager
+from .models import ActionConfig, Call, CallDefinition, CallState, Device
+from .relay import RelayClient
+from .store import CallBridgeStore
+
+_LOGGER = logging.getLogger(__name__)
+
+# Rendered texts are sent inside the push (so the ringing screen can show them
+# before anything is downloaded) only while they stay under this size.
+MAX_PUSH_TEXTS_BYTES = 1500
+
+CallListener = Callable[[Call], None]
+
+
+class CallError(HomeAssistantError):
+    """A call command cannot be executed."""
+
+
+class CallManager:
+    """Start calls, track their state and notify the devices."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        store: CallBridgeStore,
+        devices: DeviceManager,
+        relay: RelayClient,
+    ) -> None:
+        """Initialize the manager."""
+        self._hass = hass
+        self._store = store
+        self._devices = devices
+        self._relay = relay
+        # Running and recently ended calls, by id.
+        self.calls: dict[str, Call] = {}
+        self._definitions: dict[str, CallDefinition] = {}
+        self._history: deque[str] = deque()
+        self._last_start: dict[str, float] = {}
+        self._listeners: dict[str, list[CallListener]] = {}
+        self._unsub_cleanups: list[Callable[[], None]] = []
+
+    # Queries ---------------------------------------------------------------
+
+    def get_definition(self, call: Call) -> CallDefinition:
+        """Return the definition copied when ``call`` started."""
+        return self._definitions[call.id]
+
+    def history(self) -> list[Call]:
+        """Return the calls kept in memory, newest first."""
+        return [self.calls[call_id] for call_id in reversed(self._history)]
+
+    def get_for_device(self, call_id: str, device: Device) -> Call:
+        """Return a call ``device`` took part in, or raise."""
+        call = self.calls.get(call_id)
+        if call is None or device.id not in call.device_ids:
+            raise CallError("Unknown call")
+        return call
+
+    @callback
+    def async_listen(self, call_id: str, listener: CallListener) -> Callable[[], None]:
+        """Call ``listener`` on every change of a call."""
+        listeners = self._listeners.setdefault(call_id, [])
+        listeners.append(listener)
+        return lambda: listeners.remove(listener)
+
+    # Start -----------------------------------------------------------------
+
+    async def async_start(
+        self,
+        definition_id: str,
+        variables: dict[str, Any] | None = None,
+        overrides: dict[str, Any] | None = None,
+        *,
+        source: dict[str, Any] | None = None,
+        only_device: Device | None = None,
+    ) -> Call | None:
+        """Start a call. Return None if the cooldown is still running.
+
+        ``only_device`` restricts the call to one device (test calls).
+        """
+        definition = copy.deepcopy(self._store.definitions[definition_id])
+        ring = definition.get("ring", {})
+
+        now = time.monotonic()
+        if only_device is None:
+            cooldown = ring.get("cooldown", DEFAULT_COOLDOWN)
+            if now - self._last_start.get(definition_id, -cooldown) < cooldown:
+                _LOGGER.debug("Call %s skipped: cooldown", definition_id)
+                return None
+            self._last_start[definition_id] = now
+
+        targets = (
+            [only_device]
+            if only_device
+            else self._devices.resolve_targets(definition.get("targets"))
+        )
+        call = Call(
+            id=secrets.token_hex(8),
+            definition_id=definition_id,
+            state=CallState.RINGING,
+            started_at=dt_util.utcnow().isoformat(),
+            device_ids={device.id for device in targets},
+            variables=variables or {},
+            overrides=overrides or {},
+        )
+        self._definitions[call.id] = definition
+        self._add_to_history(call)
+
+        await data_sources.async_collect(
+            self._hass, call, definition.get("data_sources", [])
+        )
+        self._schedule_timeout(call, ring.get("timeout", DEFAULT_RING_TIMEOUT))
+        self._fire(EVENT_CALL_STARTED, call, extra={"source": source or {}})
+        await self._push_incoming(call, targets)
+        return call
+
+    async def _push_incoming(self, call: Call, devices: list[Device]) -> None:
+        definition = self._definitions[call.id]
+        payload: dict[str, Any] = {
+            "call_id": call.id,
+            "definition_id": call.definition_id,
+            "config_version": self._store.config_version,
+            "priority": definition.get("priority", "normal"),
+        }
+        texts = {k: v for k, v in call.data.items() if isinstance(v, str)}
+        if len(json.dumps(texts).encode()) <= MAX_PUSH_TEXTS_BYTES:
+            payload["texts"] = texts
+        await self._relay.async_push_many(
+            devices, PUSH_INCOMING_CALL, payload, high_priority=True
+        )
+
+    async def _push_cancelled(self, call: Call, exclude: str | None = None) -> None:
+        devices = [
+            device
+            for device_id in call.device_ids
+            if device_id != exclude
+            and device_id not in call.declined_by
+            and (device := self._devices.get_active(device_id))
+        ]
+        await self._relay.async_push_many(
+            devices,
+            PUSH_CALL_CANCELLED,
+            {"call_id": call.id, "state": call.state},
+            high_priority=True,
+        )
+
+    # Device commands -------------------------------------------------------
+
+    async def async_answer(self, call: Call, device: Device) -> None:
+        """Answer (or take over) a call from ``device``."""
+        broadcast = self._definitions[call.id].get("ring", {}).get("broadcast", False)
+        if call.state == CallState.ANSWERED and broadcast:
+            return  # Another device joins a broadcast call: nothing changes.
+        if call.state != CallState.RINGING:
+            raise CallError("The call is not ringing")
+        call.state = CallState.ANSWERED
+        call.answered_by = device.id
+        self._cancel_timeout(call)
+        self._fire(EVENT_CALL_ANSWERED, call, device)
+        if not broadcast:
+            await self._push_cancelled(call, exclude=device.id)
+
+    async def async_decline(self, call: Call, device: Device) -> None:
+        """Decline a ringing call on ``device``."""
+        if call.state != CallState.RINGING:
+            return
+        call.declined_by.add(device.id)
+        self._notify(call)
+        if call.declined_by >= call.device_ids:
+            await self._async_finish(call, CallState.DECLINED, EVENT_CALL_DECLINED)
+
+    async def async_hangup(self, call: Call, device: Device) -> None:
+        """End a call from ``device``."""
+        if not call.is_active:
+            return
+        await self._async_finish(call, CallState.ENDED, None, exclude=device.id)
+
+    async def async_run_action(
+        self, call: Call, device: Device, action_id: str, code: str | None
+    ) -> None:
+        """Run a configured action. Only actions of the definition can run."""
+        if not call.is_active:
+            raise CallError("The call has ended")
+        action = next(
+            (
+                a
+                for a in self._definitions[call.id].get("actions", [])
+                if a["id"] == action_id
+            ),
+            None,
+        )
+        if action is None:
+            raise CallError("Unknown action")
+        allowed = action.get("device_ids")
+        if allowed and device.id not in allowed:
+            raise CallError("Action not allowed on this device")
+
+        kind = action["kind"]
+        if kind == "service":
+            await self._run_service(action, device, code)
+        elif kind == "acknowledge":
+            if call.state == CallState.RINGING:
+                await self.async_answer(call, device)
+        elif kind != "hangup":
+            raise CallError("This action is handled by the app")
+
+        self._fire(EVENT_ACTION_EXECUTED, call, device, extra={"action_id": action_id})
+        if kind == "hangup" or action.get("close_call_after", False):
+            await self.async_hangup(call, device)
+
+    async def _run_service(
+        self, action: ActionConfig, device: Device, code: str | None
+    ) -> None:
+        domain, service = action["service"].split(".", 1)
+        data = dict(action.get("data", {}))
+        if action.get("code_field") and code:
+            data[action["code_field"]] = code
+        # The service runs as the user owning the device, so Home Assistant
+        # applies that user's permissions.
+        await self._hass.services.async_call(
+            domain,
+            service,
+            data,
+            blocking=True,
+            context=Context(user_id=device.user_id),
+        )
+
+    # Automation commands ----------------------------------------------------
+
+    async def async_cancel_definition(self, definition_id: str) -> None:
+        """Cancel every running call of a definition."""
+        for call in list(self.calls.values()):
+            if call.definition_id == definition_id and call.is_active:
+                await self._async_finish(call, CallState.CANCELLED, None)
+
+    # Timeout and escalation -------------------------------------------------
+
+    @callback
+    def _schedule_timeout(self, call: Call, delay: float) -> None:
+        async def on_timeout(_now: Any) -> None:
+            call.unsub_timeout = None
+            await self._async_timeout(call)
+
+        call.unsub_timeout = async_call_later(self._hass, delay, on_timeout)
+
+    @callback
+    def _cancel_timeout(self, call: Call) -> None:
+        if call.unsub_timeout:
+            call.unsub_timeout()
+            call.unsub_timeout = None
+
+    async def _async_timeout(self, call: Call) -> None:
+        if call.state != CallState.RINGING:
+            return
+        ring = self._definitions[call.id].get("ring", {})
+        escalation = ring.get("escalation")
+        if escalation and not call.escalated:
+            call.escalated = True
+            new_devices = [
+                d
+                for d in self._devices.resolve_targets(escalation.get("targets"))
+                if d.id not in call.device_ids
+            ]
+            if new_devices:
+                call.device_ids.update(d.id for d in new_devices)
+                self._schedule_timeout(
+                    call,
+                    escalation.get(
+                        "timeout", ring.get("timeout", DEFAULT_RING_TIMEOUT)
+                    ),
+                )
+                self._notify(call)
+                await self._push_incoming(call, new_devices)
+                return
+        await self._async_finish(call, CallState.MISSED, EVENT_CALL_MISSED)
+
+    # Helpers ---------------------------------------------------------------
+
+    async def _async_finish(
+        self,
+        call: Call,
+        state: CallState,
+        event: str | None,
+        exclude: str | None = None,
+    ) -> None:
+        """Move a call to a final state and stop it on every device."""
+        self._cancel_timeout(call)
+        call.state = state
+        call.ended_at = dt_util.utcnow().isoformat()
+        if event:
+            self._fire(event, call)
+        self._fire(EVENT_CALL_ENDED, call, extra={"final_state": state})
+        await self._push_cancelled(call, exclude=exclude)
+        self._listeners.pop(call.id, None)
+
+        @callback
+        def drop_images(_now: Any) -> None:
+            call.images.clear()
+
+        self._unsub_cleanups.append(
+            async_call_later(self._hass, IMAGE_RETENTION, drop_images)
+        )
+
+    @callback
+    def _add_to_history(self, call: Call) -> None:
+        self.calls[call.id] = call
+        self._history.append(call.id)
+        while len(self._history) > HISTORY_SIZE:
+            old_id = self._history[0]
+            if self.calls[old_id].is_active:
+                break  # Never forget a running call.
+            self._history.popleft()
+            self.calls.pop(old_id)
+            self._definitions.pop(old_id)
+
+    @callback
+    def _notify(self, call: Call) -> None:
+        for listener in list(self._listeners.get(call.id, [])):
+            listener(call)
+
+    @callback
+    def _fire(
+        self,
+        event_type: str,
+        call: Call,
+        device: Device | None = None,
+        extra: dict[str, Any] | None = None,
+    ) -> None:
+        """Fire a bus event and notify the subscribed devices."""
+        data = {
+            "call_id": call.id,
+            "definition_id": call.definition_id,
+            "state": call.state,
+            **(extra or {}),
+        }
+        if device:
+            data |= {"device_id": device.id, "user_id": device.user_id}
+        self._hass.bus.async_fire(event_type, data)
+        self._notify(call)
+
+    @callback
+    def async_shutdown(self) -> None:
+        """Stop every timer (integration unload)."""
+        for call in self.calls.values():
+            self._cancel_timeout(call)
+        while self._unsub_cleanups:
+            self._unsub_cleanups.pop()()
+        self._listeners.clear()

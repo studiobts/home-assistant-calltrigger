@@ -1,0 +1,23 @@
+trigger_call:
+  fields:
+    call_id:
+      required: true
+      example: front_door
+      selector:
+        text:
+    variables:
+      example: '{"message": "Package delivered"}'
+      selector:
+        object:
+    overrides:
+      example: '{"camera_entity": "camera.garage"}'
+      selector:
+        object:
+
+cancel_call:
+  fields:
+    call_id:
+      required: true
+      example: front_door
+      selector:
+        text:

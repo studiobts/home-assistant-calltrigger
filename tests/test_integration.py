@@ -1,0 +1,276 @@
+"""End-to-end tests of Call Bridge on a test Home Assistant instance."""
+
+from __future__ import annotations
+
+import copy
+from datetime import timedelta
+from unittest.mock import patch
+
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_capture_events,
+    async_fire_time_changed,
+)
+
+from custom_components.call_bridge.const import (
+    DOMAIN,
+    EVENT_CALL_ANSWERED,
+    EVENT_CALL_MISSED,
+    PANEL_URL_PATH,
+)
+from custom_components.call_bridge.security.crypto import (
+    decrypt_payload,
+    encrypt_payload,
+)
+from homeassistant.components.camera import Image
+from homeassistant.core import HomeAssistant
+from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
+
+from .conftest import DOORBELL, new_key
+
+DEVICE_A = "device-aaaaaaaaaaaaaaaa"
+DEVICE_B = "device-bbbbbbbbbbbbbbbb"
+
+
+async def _register(client, device_id: str, key: str) -> dict:
+    await client.send_json_auto_id(
+        {
+            "type": f"{DOMAIN}/register_device",
+            "device_id": device_id,
+            "name": device_id,
+            "platform": "android",
+            "app_version": "0.1.0",
+            "relay_token": f"token-{device_id}",
+            "encryption_key": key,
+        }
+    )
+    return await client.receive_json()
+
+
+async def _cmd(client, **msg) -> dict:
+    await client.send_json_auto_id(msg)
+    return await client.receive_json()
+
+
+async def test_setup_panel_and_single_entry(
+    hass: HomeAssistant, setup_integration
+) -> None:
+    """The entry loads, the panel is registered for admins, a second entry is refused."""
+    assert setup_integration.state.value == "loaded"
+    panels = hass.data["frontend_panels"]
+    assert panels[PANEL_URL_PATH].require_admin
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    assert result["type"] == "abort"
+    assert result["reason"] == "single_instance_allowed"
+
+    await hass.config_entries.async_unload(setup_integration.entry_id)
+    assert PANEL_URL_PATH not in hass.data["frontend_panels"]
+
+
+async def test_admin_commands_require_admin(
+    hass: HomeAssistant, setup_integration, hass_ws_client, hass_read_only_access_token
+) -> None:
+    """Non admin users cannot use the panel commands."""
+    client = await hass_ws_client(hass, hass_read_only_access_token)
+    response = await _cmd(client, type=f"{DOMAIN}/definitions/list")
+    assert not response["success"]
+    assert response["error"]["code"] == "unauthorized"
+
+
+async def test_full_call_flow(
+    hass: HomeAssistant,
+    setup_integration,
+    pushes,
+    hass_ws_client,
+    hass_read_only_access_token,
+) -> None:
+    """Trigger, ring two devices, answer on one, run an action, end."""
+    assert await async_setup_component(
+        hass, "input_boolean", {"input_boolean": {"door": {}}}
+    )
+    admin = await hass_ws_client(hass)
+    other = await hass_ws_client(hass, hass_read_only_access_token)
+
+    key_a, key_b = new_key(), new_key()
+    assert (await _register(admin, DEVICE_A, key_a))["success"]
+    assert (await _register(other, DEVICE_B, key_b))["success"]
+
+    # A device id belonging to another user cannot be taken over or used.
+    assert not (await _register(other, DEVICE_A, new_key()))["success"]
+    response = await _cmd(other, type=f"{DOMAIN}/get_config", device_id=DEVICE_A)
+    assert response["error"]["code"] == "unauthorized"
+
+    response = await _cmd(admin, type=f"{DOMAIN}/definitions/save", definition=DOORBELL)
+    assert response["success"]
+
+    # The app receives only what it needs to render.
+    response = await _cmd(admin, type=f"{DOMAIN}/get_config", device_id=DEVICE_A)
+    definition = response["result"]["definitions"][0]
+    assert "triggers" not in definition
+    assert "service" not in definition["actions"][0]
+
+    # Debounced config push.
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=5))
+    await hass.async_block_till_done()
+    assert {p["kind"] for p in pushes} == {"config_updated"}
+    pushes.clear()
+
+    answered = async_capture_events(hass, EVENT_CALL_ANSWERED)
+    hass.states.async_set("binary_sensor.doorbell", "off")
+    hass.states.async_set("binary_sensor.doorbell", "on")
+    await hass.async_block_till_done()
+
+    assert sorted(p["device"] for p in pushes) == [DEVICE_A, DEVICE_B]
+    payload = pushes[0]["payload"]
+    assert payload["texts"] == {"title": "Ring"}
+    call_id = payload["call_id"]
+    pushes.clear()
+
+    response = await _cmd(
+        admin, type=f"{DOMAIN}/answer", device_id=DEVICE_A, call_id=call_id
+    )
+    assert response["result"]["state"] == "answered"
+    assert len(answered) == 1
+    assert pushes == [
+        {
+            "device": DEVICE_B,
+            "kind": "call_cancelled",
+            "payload": {"call_id": call_id, "state": "answered"},
+        }
+    ]
+
+    # Actions the app handles itself, or unknown ones, are refused.
+    response = await _cmd(
+        admin,
+        type=f"{DOMAIN}/run_action",
+        device_id=DEVICE_A,
+        call_id=call_id,
+        action_id="call_police",
+    )
+    assert response["error"]["code"] == "call_error"
+    response = await _cmd(
+        admin,
+        type=f"{DOMAIN}/run_action",
+        device_id=DEVICE_A,
+        call_id=call_id,
+        action_id="nope",
+    )
+    assert response["error"]["code"] == "call_error"
+
+    response = await _cmd(
+        admin,
+        type=f"{DOMAIN}/run_action",
+        device_id=DEVICE_A,
+        call_id=call_id,
+        action_id="open",
+    )
+    assert response["success"]
+    assert hass.states.get("input_boolean.door").state == "on"
+    assert response["result"]["state"] == "ended"
+
+
+async def test_timeout_escalation_and_revoke(
+    hass: HomeAssistant, setup_integration, pushes, hass_ws_client, hass_admin_user
+) -> None:
+    """A call escalates, then is missed; a revoked device stops receiving calls."""
+    admin = await hass_ws_client(hass)
+    await _register(admin, DEVICE_A, new_key())
+    await _register(admin, DEVICE_B, new_key())
+
+    definition = copy.deepcopy(DOORBELL)
+    definition["targets"] = {"device_ids": [DEVICE_A], "user_ids": []}
+    definition["ring"]["escalation"] = {
+        "targets": {"device_ids": [DEVICE_B], "user_ids": []},
+        "timeout": 10,
+    }
+    await _cmd(admin, type=f"{DOMAIN}/definitions/save", definition=definition)
+    missed = async_capture_events(hass, EVENT_CALL_MISSED)
+
+    await hass.services.async_call(
+        DOMAIN, "trigger_call", {"call_id": "front_door"}, blocking=True
+    )
+    assert [p["device"] for p in pushes if p["kind"] == "incoming_call"] == [DEVICE_A]
+
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
+    await hass.async_block_till_done()
+    assert [p["device"] for p in pushes if p["kind"] == "incoming_call"] == [
+        DEVICE_A,
+        DEVICE_B,
+    ]
+
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=45))
+    await hass.async_block_till_done()
+    assert len(missed) == 1
+
+    await _cmd(admin, type=f"{DOMAIN}/devices/revoke", device_id=DEVICE_A)
+    response = await _cmd(admin, type=f"{DOMAIN}/get_config", device_id=DEVICE_A)
+    assert response["error"]["code"] == "unauthorized"
+    assert not (await _register(admin, DEVICE_A, new_key()))["success"]
+
+
+async def test_snapshot_view_access(
+    hass: HomeAssistant,
+    setup_integration,
+    pushes,
+    hass_ws_client,
+    hass_client,
+    hass_read_only_access_token,
+    aiohttp_client,
+) -> None:
+    """Snapshots are served only to the users of the called devices."""
+    camera_id = "camera.doorbell"
+
+    admin = await hass_ws_client(hass)
+    await _register(admin, DEVICE_A, new_key())
+    definition = copy.deepcopy(DOORBELL)
+    definition["targets"] = {"device_ids": [DEVICE_A], "user_ids": []}
+    definition["data_sources"] = [
+        {"id": "snap", "kind": "snapshot", "entity_id": camera_id}
+    ]
+    await _cmd(admin, type=f"{DOMAIN}/definitions/save", definition=definition)
+
+    image = Image(content_type="image/jpeg", content=b"jpeg")
+    with patch("homeassistant.components.camera.async_get_image", return_value=image):
+        await hass.services.async_call(
+            DOMAIN, "trigger_call", {"call_id": "front_door"}, blocking=True
+        )
+    call_id = pushes[-1]["payload"]["call_id"]
+    response = await _cmd(
+        admin, type=f"{DOMAIN}/get_call", device_id=DEVICE_A, call_id=call_id
+    )
+    url = response["result"]["data"]["snap"]["url"]
+
+    owner_client = await hass_client()
+    assert (await owner_client.get(url)).status == 200
+
+    other_client = await aiohttp_client(
+        hass.http.app,
+        headers={"Authorization": f"Bearer {hass_read_only_access_token}"},
+    )
+    assert (await other_client.get(url)).status == 404
+
+
+def test_crypto_roundtrip() -> None:
+    """Payloads decrypt with the right key and message kind only."""
+    key = new_key()
+    blob = encrypt_payload(key, "incoming_call", {"call_id": "x"})
+    assert decrypt_payload(key, "incoming_call", blob) == {"call_id": "x"}
+    try:
+        decrypt_payload(key, "config_updated", blob)
+    except Exception:  # noqa: BLE001
+        pass
+    else:
+        raise AssertionError("kind not bound to the ciphertext")
+
+
+async def test_remove_entry_deletes_storage(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    """Removing the entry removes the stored configuration."""
+    await hass.config_entries.async_remove(setup_integration.entry_id)
+    await hass.async_block_till_done()
+    assert DOMAIN not in hass.data.get("storage", {})

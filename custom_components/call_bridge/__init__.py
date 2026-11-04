@@ -1,0 +1,87 @@
+"""Call Bridge: turn Home Assistant events into phone calls.
+
+Setup flow:
+- ``async_setup`` registers what must exist once per Home Assistant run:
+  services, WebSocket commands, HTTP views and the panel static files;
+- ``async_setup_entry`` loads the stored configuration, starts the triggers
+  and adds the panel to the sidebar;
+- ``async_unload_entry`` stops everything started by the entry.
+"""
+
+from __future__ import annotations
+
+from homeassistant.components import websocket_api
+from homeassistant.core import HomeAssistant, callback
+import homeassistant.helpers.config_validation as cv
+from homeassistant.helpers.typing import ConfigType
+
+from .api.http import CallImageView
+from .api.websocket_admin import ADMIN_COMMANDS
+from .api.websocket_app import APP_COMMANDS
+from .call_manager import CallManager
+from .const import DOMAIN
+from .devices import DeviceManager
+from .panel import async_register_panel, async_register_static_path, async_remove_panel
+from .relay import RelayClient
+from .runtime import CallBridgeConfigEntry, CallBridgeData
+from .services import async_setup_services
+from .store import CallBridgeStore
+from .triggers import TriggerManager
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register services, APIs and static files."""
+    async_setup_services(hass)
+    for command in (*ADMIN_COMMANDS, *APP_COMMANDS):
+        websocket_api.async_register_command(hass, command)
+    hass.http.register_view(CallImageView())
+    await async_register_static_path(hass)
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: CallBridgeConfigEntry) -> bool:
+    """Start Call Bridge."""
+    store = CallBridgeStore(hass)
+    await store.async_load()
+
+    relay = RelayClient(hass)
+    devices = DeviceManager(hass, store, relay)
+    calls = CallManager(hass, store, devices, relay)
+
+    @callback
+    def on_trigger(definition_id: str, source: dict) -> None:
+        entry.async_create_task(
+            hass,
+            calls.async_start(definition_id, source=source),
+            f"{DOMAIN} call {definition_id}",
+        )
+
+    triggers = TriggerManager(hass, on_trigger)
+    entry.runtime_data = CallBridgeData(store, relay, devices, calls, triggers)
+
+    @callback
+    def on_config_changed() -> None:
+        triggers.async_update(list(store.definitions.values()))
+        devices.async_schedule_config_push()
+
+    triggers.async_update(list(store.definitions.values()))
+    entry.async_on_unload(store.async_add_listener(on_config_changed))
+    entry.async_on_unload(triggers.async_stop)
+    entry.async_on_unload(calls.async_shutdown)
+    entry.async_on_unload(devices.async_shutdown)
+
+    await async_register_panel(hass)
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: CallBridgeConfigEntry) -> bool:
+    """Stop Call Bridge. The ``async_on_unload`` callbacks do the rest."""
+    async_remove_panel(hass)
+    return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: CallBridgeConfigEntry) -> None:
+    """Delete the stored configuration when the integration is removed."""
+    await CallBridgeStore(hass).async_remove()

@@ -1,0 +1,10 @@
+{
+  "services": {
+    "trigger_call": {
+      "service": "mdi:phone-ring"
+    },
+    "cancel_call": {
+      "service": "mdi:phone-cancel"
+    }
+  }
+}

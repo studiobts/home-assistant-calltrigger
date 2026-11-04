@@ -1,0 +1,156 @@
+"""Paired devices: registration, target resolution and config sync."""
+
+from __future__ import annotations
+
+import logging
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.debounce import Debouncer
+from homeassistant.util import dt as dt_util
+
+from .const import CONFIG_PUSH_DELAY, PUSH_CONFIG_UPDATED
+from .models import CallDefinition, Device, TargetsConfig
+from .relay import RelayClient
+from .security.license import verify_license
+from .store import CallBridgeStore
+
+_LOGGER = logging.getLogger(__name__)
+
+
+class DeviceManager:
+    """Manage the phones paired with this instance."""
+
+    def __init__(
+        self, hass: HomeAssistant, store: CallBridgeStore, relay: RelayClient
+    ) -> None:
+        """Initialize the manager."""
+        self._store = store
+        self._relay = relay
+        # Several quick edits in the panel produce a single push.
+        self._config_debouncer = Debouncer(
+            hass,
+            _LOGGER,
+            cooldown=CONFIG_PUSH_DELAY,
+            immediate=False,
+            function=self._async_push_config_updated,
+        )
+
+    @property
+    def devices(self) -> dict[str, Device]:
+        """Return every device, revoked ones included."""
+        return self._store.devices
+
+    def get_active(self, device_id: str) -> Device | None:
+        """Return a device if it exists and is not revoked."""
+        device = self._store.devices.get(device_id)
+        return None if device is None or device.revoked else device
+
+    @callback
+    def async_register(
+        self,
+        *,
+        device_id: str,
+        user_id: str,
+        name: str,
+        platform: str,
+        app_version: str,
+        relay_token: str,
+        encryption_key: str,
+        license_token: str | None,
+    ) -> Device:
+        """Create or update a device on behalf of ``user_id``.
+
+        The caller must have already checked that ``device_id`` is free or
+        belongs to ``user_id`` and is not revoked.
+        """
+        now = dt_util.utcnow().isoformat()
+        previous = self._store.devices.get(device_id)
+        verified = verify_license(license_token, relay_token)
+        device = Device(
+            id=device_id,
+            user_id=user_id,
+            # Keep the name chosen in the panel after the first registration.
+            name=previous.name if previous else name,
+            platform=platform,
+            app_version=app_version,
+            relay_token=relay_token,
+            encryption_key=encryption_key,
+            license=license_token,
+            plan=verified.plan,
+            capabilities=verified.capabilities,
+            registered_at=previous.registered_at if previous else now,
+            last_seen=now,
+        )
+        self._store.async_set_device(device)
+        return device
+
+    @callback
+    def async_touch(self, device: Device) -> None:
+        """Record that a device has just been seen."""
+        device.last_seen = dt_util.utcnow().isoformat()
+        self._store.async_touch_device(device)
+
+    @callback
+    def async_rename(self, device_id: str, name: str) -> None:
+        """Rename a device."""
+        device = self._store.devices[device_id]
+        device.name = name
+        self._store.async_touch_device(device)
+
+    @callback
+    def async_revoke(self, device_id: str) -> None:
+        """Revoke a device: it will not receive calls or run actions anymore."""
+        device = self._store.devices[device_id]
+        device.revoked = True
+        self._store.async_set_device(device)
+
+    @callback
+    def async_delete(self, device_id: str) -> None:
+        """Delete a device."""
+        self._store.async_delete_device(device_id)
+
+    def resolve_targets(self, targets: TargetsConfig | None) -> list[Device]:
+        """Return the active devices selected by ``targets``.
+
+        Empty targets select every active device.
+        """
+        devices = [d for d in self._store.devices.values() if not d.revoked]
+        device_ids = set((targets or {}).get("device_ids", []))
+        user_ids = set((targets or {}).get("user_ids", []))
+        if not device_ids and not user_ids:
+            return devices
+        return [d for d in devices if d.id in device_ids or d.user_id in user_ids]
+
+    def definitions_for(self, device: Device) -> list[CallDefinition]:
+        """Return the definitions that may ring on ``device``."""
+        result = []
+        for definition in self._store.definitions.values():
+            if not definition.get("enabled", True):
+                continue
+            ring = definition.get("ring", {})
+            escalation = ring.get("escalation") or {}
+            reachable = self.resolve_targets(definition.get("targets")) + (
+                self.resolve_targets(escalation.get("targets")) if escalation else []
+            )
+            if device in reachable:
+                result.append(definition)
+        return result
+
+    @callback
+    def async_schedule_config_push(self) -> None:
+        """Notify every device that the configuration changed (debounced)."""
+        self._config_debouncer.async_schedule_call()
+
+    async def _async_push_config_updated(self) -> None:
+        devices = [d for d in self._store.devices.values() if not d.revoked]
+        await self._relay.async_push_many(
+            devices,
+            PUSH_CONFIG_UPDATED,
+            {"config_version": self._store.config_version},
+            high_priority=False,
+        )
+
+    @callback
+    def async_shutdown(self) -> None:
+        """Cancel the pending config push."""
+        self._config_debouncer.async_cancel()

@@ -1,0 +1,77 @@
+"""Fixtures for Call Bridge tests."""
+
+from __future__ import annotations
+
+import base64
+import os
+from typing import Any
+from unittest.mock import patch
+
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.call_bridge.const import DOMAIN
+from homeassistant.core import HomeAssistant
+from homeassistant.setup import async_setup_component
+
+
+@pytest.fixture(autouse=True)
+def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
+    """Enable custom integrations in every test."""
+
+
+@pytest.fixture
+def pushes() -> list[dict[str, Any]]:
+    """Capture the messages sent to the relay instead of sending them."""
+    sent: list[dict[str, Any]] = []
+
+    async def fake_push(self, device, kind, payload, high_priority):
+        sent.append({"device": device.id, "kind": kind, "payload": payload})
+        return True
+
+    with patch("custom_components.call_bridge.relay.RelayClient.async_push", fake_push):
+        yield sent
+
+
+@pytest.fixture
+async def setup_integration(hass: HomeAssistant, pushes: list) -> MockConfigEntry:
+    """Set up Call Bridge with one config entry."""
+    await async_setup_component(hass, "http", {})
+    entry = MockConfigEntry(domain=DOMAIN, title="Call Bridge")
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+def new_key() -> str:
+    """Return a random AES-256 key in base64."""
+    return base64.b64encode(os.urandom(32)).decode()
+
+
+DOORBELL = {
+    "id": "front_door",
+    "name": "Front door",
+    "enabled": True,
+    "type": "doorbell",
+    "priority": "high",
+    "triggers": [{"kind": "state", "entity_id": "binary_sensor.doorbell", "to": "on"}],
+    "conditions": [],
+    "targets": {"device_ids": [], "user_ids": []},
+    "ring": {"timeout": 30, "cooldown": 0},
+    "data_sources": [
+        {"id": "title", "kind": "template", "template": "Ring {{ who | default('') }}"}
+    ],
+    "screens": {"ringing": {"rows": []}, "active": {"rows": []}},
+    "actions": [
+        {
+            "id": "open",
+            "kind": "service",
+            "label": "Open",
+            "service": "input_boolean.turn_on",
+            "data": {"entity_id": "input_boolean.door"},
+            "close_call_after": True,
+        },
+        {"id": "call_police", "kind": "tel", "label": "112", "target": "112"},
+    ],
+}

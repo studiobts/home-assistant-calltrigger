@@ -1,0 +1,53 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Enable Call Bridge. Calls, devices and screens are configured from the Call Bridge panel in the sidebar."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Already configured. Only a single configuration possible."
+    }
+  },
+  "services": {
+    "trigger_call": {
+      "name": "Trigger call",
+      "description": "Starts a configured call on the target devices.",
+      "fields": {
+        "call_id": {
+          "name": "Call",
+          "description": "ID of the call defined in the Call Bridge panel."
+        },
+        "variables": {
+          "name": "Variables",
+          "description": "Values available to the call templates."
+        },
+        "overrides": {
+          "name": "Overrides",
+          "description": "Values replacing the configured ones for this call only, e.g. camera_entity."
+        }
+      }
+    },
+    "cancel_call": {
+      "name": "Cancel call",
+      "description": "Stops the ongoing calls of a call definition on every device.",
+      "fields": {
+        "call_id": {
+          "name": "Call",
+          "description": "ID of the call defined in the Call Bridge panel."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Call Bridge is not loaded."
+    },
+    "unknown_call": {
+      "message": "Unknown call: {call_id}."
+    },
+    "call_disabled": {
+      "message": "The call {call_id} is disabled."
+    }
+  }
+}

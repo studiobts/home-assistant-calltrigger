@@ -1,0 +1,15 @@
+{
+  "domain": "call_bridge",
+  "name": "Call Bridge",
+  "after_dependencies": ["camera"],
+  "codeowners": ["@studiobts"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
+  "documentation": "https://github.com/studiobts/home-assistant-call-bridge",
+  "integration_type": "service",
+  "iot_class": "cloud_push",
+  "issue_tracker": "https://github.com/studiobts/home-assistant-call-bridge/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

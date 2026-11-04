@@ -1,0 +1,68 @@
+# App protocol (version 1)
+
+Contract between the integration and the mobile app. The app talks to Home
+Assistant over its standard WebSocket API, authenticated with the user's
+OAuth tokens. All commands below are prefixed with `call_bridge/`.
+
+## Pairing
+
+1. The app gets a `relay_token` from the relay (`POST /register`).
+2. The app generates a random `device_id` (16-64 chars, `[A-Za-z0-9_-]`) and
+   a 32-byte AES key, both kept in secure storage.
+3. The app sends `register_device`. It can send it again at any time to
+   refresh the relay token or the license.
+
+| Command | Fields | Result |
+|---|---|---|
+| `register_device` | `device_id`, `name`, `platform` (`android`/`ios`), `app_version`, `relay_token`, `encryption_key` (base64), `license?` | `protocol_version`, `config_version`, `plan` |
+
+A device belongs to the user that registered it. A revoked device is refused
+until an admin deletes it from the panel.
+
+## Configuration
+
+| Command | Fields | Result |
+|---|---|---|
+| `get_config` | `device_id` | `protocol_version`, `config_version`, `device` (`id`, `name`, `plan`, `capabilities`), `definitions[]` |
+
+Definitions are reduced to what the app renders: triggers, conditions,
+targets and service data are never sent. Actions expose `requires_code`
+when the app must ask for a code (e.g. alarm PIN).
+
+## Push messages
+
+Pushes arrive through FCM/APNs with `kind` and an encrypted `payload`:
+
+```
+payload = base64( nonce[12] || AES-256-GCM(key, json, aad) )
+aad     = "call_bridge:v1:<kind>"
+```
+
+| Kind | Payload |
+|---|---|
+| `incoming_call` | `call_id`, `definition_id`, `config_version`, `priority`, `texts?` (rendered templates, when small) |
+| `call_cancelled` | `call_id`, `state` (`answered` elsewhere, `missed`, `declined`, `cancelled`, `ended`) |
+| `config_updated` | `config_version` |
+
+## Calls
+
+| Command | Fields | Result |
+|---|---|---|
+| `get_call` | `device_id`, `call_id` | call + `definition` |
+| `subscribe_call` | `device_id`, `call_id` | events with the call on every change |
+| `answer` | `device_id`, `call_id` | call |
+| `decline` | `device_id`, `call_id` | call |
+| `hangup` | `device_id`, `call_id` | call |
+| `run_action` | `device_id`, `call_id`, `action_id`, `code?` | call |
+
+A call contains `id`, `definition_id`, `state`, `started_at`, `ended_at`,
+`device_ids`, `answered_by`, `variables`, `overrides` and `data` (results of
+the data sources; snapshots as `{"url": "/api/call_bridge/image/..."}`,
+fetched with the user's bearer token).
+
+Error codes: `unauthorized` (unknown, foreign or revoked device),
+`call_error` (call not found, wrong state, unknown or app-side action),
+`action_failed` (the Home Assistant service failed or was not permitted).
+
+Streams use the standard Home Assistant camera APIs (WebRTC, HLS) and live
+entity states use `subscribe_entities`.

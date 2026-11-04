@@ -1,0 +1,108 @@
+"""Persistent storage of call definitions and paired devices.
+
+Everything configured from the panel lives here (``.storage/call_bridge``),
+not in the config entry.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.storage import Store
+
+from .const import STORAGE_KEY, STORAGE_VERSION
+from .models import CallDefinition, Device
+
+SAVE_DELAY = 1
+
+
+class CallBridgeStore:
+    """In-memory copy of the stored data, saved with a short delay."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Initialize the store."""
+        self._store: Store[dict[str, Any]] = Store(
+            hass, STORAGE_VERSION, STORAGE_KEY, private=True, atomic_writes=True
+        )
+        self.definitions: dict[str, CallDefinition] = {}
+        self.devices: dict[str, Device] = {}
+        # Incremented on every change of the definitions, so the app knows
+        # when its cached screens are outdated.
+        self.config_version = 0
+        self._listeners: list[Callable[[], None]] = []
+
+    async def async_load(self) -> None:
+        """Load data from disk."""
+        data = await self._store.async_load() or {}
+        self.definitions = {d["id"]: d for d in data.get("definitions", [])}
+        self.devices = {d["id"]: Device(**d) for d in data.get("devices", [])}
+        self.config_version = data.get("config_version", 0)
+
+    @callback
+    def _schedule_save(self) -> None:
+        self._store.async_delay_save(self._data_to_save, SAVE_DELAY)
+
+    @callback
+    def _data_to_save(self) -> dict[str, Any]:
+        return {
+            "config_version": self.config_version,
+            "definitions": list(self.definitions.values()),
+            "devices": [device.as_dict() for device in self.devices.values()],
+        }
+
+    @callback
+    def async_add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Call ``listener`` whenever the definitions change."""
+        self._listeners.append(listener)
+        return lambda: self._listeners.remove(listener)
+
+    @callback
+    def _definitions_changed(self) -> None:
+        self.config_version += 1
+        self._schedule_save()
+        for listener in list(self._listeners):
+            listener()
+
+    # Call definitions -------------------------------------------------------
+
+    @callback
+    def async_set_definition(self, definition: CallDefinition) -> None:
+        """Create or replace a call definition."""
+        self.definitions[definition["id"]] = definition
+        self._definitions_changed()
+
+    @callback
+    def async_delete_definition(self, definition_id: str) -> None:
+        """Delete a call definition."""
+        self.definitions.pop(definition_id, None)
+        self._definitions_changed()
+
+    # Devices ---------------------------------------------------------------
+
+    @callback
+    def async_set_device(self, device: Device) -> None:
+        """Create or replace a device.
+
+        Device changes alter what each device receives (targets), so they bump
+        the config version too.
+        """
+        self.devices[device.id] = device
+        self._definitions_changed()
+
+    @callback
+    def async_touch_device(self, device: Device) -> None:
+        """Save a device change that does not affect the configuration."""
+        self.devices[device.id] = device
+        self._schedule_save()
+
+    @callback
+    def async_delete_device(self, device_id: str) -> None:
+        """Delete a device."""
+        self.devices.pop(device_id, None)
+        self._definitions_changed()
+
+    async def async_remove(self) -> None:
+        """Delete the storage file (used when the config entry is removed)."""
+        await self._store.async_remove()

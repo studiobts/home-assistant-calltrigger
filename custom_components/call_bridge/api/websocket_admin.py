@@ -1,0 +1,222 @@
+"""WebSocket commands used by the configuration panel (admins only)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.components import websocket_api
+from homeassistant.core import HomeAssistant, callback
+import homeassistant.helpers.config_validation as cv
+
+from ..const import DOMAIN, PROTOCOL_VERSION
+from ..runtime import CallBridgeData, get_runtime
+
+
+def _runtime(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> CallBridgeData | None:
+    data = get_runtime(hass)
+    if data is None:
+        connection.send_error(msg["id"], "not_loaded", "Call Bridge is not loaded")
+    return data
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/info"})
+@websocket_api.require_admin
+@callback
+def ws_info(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Return general information for the panel."""
+    if data := _runtime(hass, connection, msg):
+        connection.send_result(
+            msg["id"],
+            {
+                "protocol_version": PROTOCOL_VERSION,
+                "config_version": data.store.config_version,
+            },
+        )
+
+
+# Call definitions ---------------------------------------------------------
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/definitions/list"})
+@websocket_api.require_admin
+@callback
+def ws_definitions_list(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Return every call definition."""
+    if data := _runtime(hass, connection, msg):
+        connection.send_result(msg["id"], list(data.store.definitions.values()))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/definitions/save",
+        # The panel builds the definition following the JSON schema; only the
+        # fields used as identifiers are checked here.
+        vol.Required("definition"): vol.Schema(
+            {vol.Required("id"): cv.slug, vol.Required("name"): str},
+            extra=vol.ALLOW_EXTRA,
+        ),
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_definitions_save(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Create or replace a call definition."""
+    if data := _runtime(hass, connection, msg):
+        data.store.async_set_definition(msg["definition"])
+        connection.send_result(msg["id"], msg["definition"])
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/definitions/delete",
+        vol.Required("definition_id"): str,
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_definitions_delete(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Delete a call definition."""
+    if data := _runtime(hass, connection, msg):
+        data.store.async_delete_definition(msg["definition_id"])
+        connection.send_result(msg["id"])
+
+
+# Devices ------------------------------------------------------------------
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/devices/list"})
+@websocket_api.require_admin
+@callback
+def ws_devices_list(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Return every device, without secrets."""
+    if data := _runtime(hass, connection, msg):
+        connection.send_result(
+            msg["id"], [d.as_public_dict() for d in data.devices.devices.values()]
+        )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/devices/update",
+        vol.Required("device_id"): str,
+        vol.Required("name"): vol.All(str, vol.Length(min=1, max=100)),
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_devices_update(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Rename a device."""
+    if (data := _runtime(hass, connection, msg)) is None:
+        return
+    if msg["device_id"] not in data.devices.devices:
+        connection.send_error(msg["id"], "not_found", "Unknown device")
+        return
+    data.devices.async_rename(msg["device_id"], msg["name"])
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/devices/revoke",
+        vol.Required("device_id"): str,
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_devices_revoke(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Revoke a device."""
+    if (data := _runtime(hass, connection, msg)) is None:
+        return
+    if msg["device_id"] not in data.devices.devices:
+        connection.send_error(msg["id"], "not_found", "Unknown device")
+        return
+    data.devices.async_revoke(msg["device_id"])
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/devices/delete",
+        vol.Required("device_id"): str,
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_devices_delete(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Delete a device. The phone has to be paired again to receive calls."""
+    if data := _runtime(hass, connection, msg):
+        data.devices.async_delete(msg["device_id"])
+        connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/devices/test_call",
+        vol.Required("device_id"): str,
+        vol.Required("definition_id"): str,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_devices_test_call(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Ring one device with a call definition, ignoring triggers and cooldown."""
+    if (data := _runtime(hass, connection, msg)) is None:
+        return
+    device = data.devices.get_active(msg["device_id"])
+    if device is None or msg["definition_id"] not in data.store.definitions:
+        connection.send_error(msg["id"], "not_found", "Unknown device or call")
+        return
+    call = await data.calls.async_start(
+        msg["definition_id"], source={"trigger": "test"}, only_device=device
+    )
+    connection.send_result(msg["id"], call.as_dict() if call else None)
+
+
+# History ------------------------------------------------------------------
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/history"})
+@websocket_api.require_admin
+@callback
+def ws_history(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Return the recent calls, newest first."""
+    if data := _runtime(hass, connection, msg):
+        connection.send_result(msg["id"], [c.as_dict() for c in data.calls.history()])
+
+
+ADMIN_COMMANDS = (
+    ws_info,
+    ws_definitions_list,
+    ws_definitions_save,
+    ws_definitions_delete,
+    ws_devices_list,
+    ws_devices_update,
+    ws_devices_revoke,
+    ws_devices_delete,
+    ws_devices_test_call,
+    ws_history,
+)
