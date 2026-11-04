@@ -32,6 +32,14 @@ from ..security.crypto import is_valid_key
 DEVICE_ID = vol.All(str, vol.Match(r"^[A-Za-z0-9_-]{16,64}$"))
 CALL_ID = vol.All(str, vol.Length(max=64))
 
+
+def _encryption_key(value: str) -> str:
+    """Accept only base64 AES-256 keys (validators must return the value)."""
+    if not is_valid_key(value):
+        raise vol.Invalid("invalid encryption key")
+    return value
+
+
 type DeviceHandler = Callable[
     [
         HomeAssistant,
@@ -122,7 +130,7 @@ def _app_definition(definition: CallDefinition) -> dict[str, Any]:
         vol.Required("platform"): vol.In(["android", "ios"]),
         vol.Required("app_version"): vol.All(str, vol.Length(max=32)),
         vol.Required("relay_token"): vol.All(str, vol.Length(min=1, max=4096)),
-        vol.Required("encryption_key"): vol.All(str, is_valid_key, msg="invalid key"),
+        vol.Required("encryption_key"): vol.All(str, _encryption_key),
         vol.Optional("license"): vol.All(str, vol.Length(max=8192)),
     }
 )

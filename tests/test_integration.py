@@ -99,6 +99,11 @@ async def test_full_call_flow(
     assert (await _register(admin, DEVICE_A, key_a))["success"]
     assert (await _register(other, DEVICE_B, key_b))["success"]
 
+    # Malformed keys are refused.
+    assert not (await _register(admin, "device-cccccccccccccccc", "not-a-key"))[
+        "success"
+    ]
+
     # A device id belonging to another user cannot be taken over or used.
     assert not (await _register(other, DEVICE_A, new_key()))["success"]
     response = await _cmd(other, type=f"{DOMAIN}/get_config", device_id=DEVICE_A)

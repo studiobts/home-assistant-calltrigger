@@ -7,8 +7,7 @@ states) and quick actions (open the door, disarm the alarm, ...).
 The integration is hardware agnostic: it uses the entities, cameras and
 services already available in Home Assistant.
 
-> Status: early development. The configuration panel is a placeholder and the
-> push relay is not deployed yet.
+> Status: early development. The push relay is not deployed yet.
 
 ## Installation
 
@@ -93,15 +92,38 @@ custom_components/call_bridge/
 ├── security/
 │   ├── crypto.py            # push payload encryption
 │   └── license.py           # relay license verification
-└── frontend/                # built panel
+└── frontend/                # built panel (generated, committed)
+frontend/                    # panel sources (Lit + TypeScript + Vite)
 schema/
 └── call-definition.schema.json   # contract shared with the app
 ```
 
+## Panel
+
+The panel has three tabs:
+
+- **Calls**: create a call from a type (doorbell, intrusion, gas, ...), edit,
+  duplicate, enable/disable, delete, or send a test call to a device;
+- **Devices**: paired phones, with rename, revoke and delete;
+- **History**: calls since the last restart.
+
+The call editor is split in sections: General, Activation (triggers,
+conditions and the service call snippet), Recipients & ring (targets,
+timeout, cooldown, broadcast, escalation), Data, Actions and Screens. Screens
+are edited as rows and columns; the drag & drop builder will edit the same
+structure.
+
 ## Development
 
 ```bash
+# Integration
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements_test.txt ruff
 ruff check . && pytest
+
+# Panel (the build is written to custom_components/call_bridge/frontend)
+cd frontend && npm ci && npm run build
 ```
+
+Commit the built panel together with its sources: the CI checks that they
+match.

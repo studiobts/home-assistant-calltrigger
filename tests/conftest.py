@@ -11,6 +11,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.call_bridge.const import DOMAIN
+from custom_components.call_bridge.security.crypto import encrypt_payload
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 
@@ -26,6 +27,8 @@ def pushes() -> list[dict[str, Any]]:
     sent: list[dict[str, Any]] = []
 
     async def fake_push(self, device, kind, payload, high_priority):
+        # Encrypt as the real client does, so a bad stored key fails here.
+        encrypt_payload(device.encryption_key, kind, payload)
         sent.append({"device": device.id, "kind": kind, "payload": payload})
         return True
 
