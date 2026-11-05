@@ -279,3 +279,33 @@ async def test_remove_entry_deletes_storage(
     await hass.config_entries.async_remove(setup_integration.entry_id)
     await hass.async_block_till_done()
     assert DOMAIN not in hass.data.get("storage", {})
+
+
+async def test_device_without_push(
+    hass: HomeAssistant, setup_integration, pushes, hass_ws_client
+) -> None:
+    """A phone without relay token registers, works, but is never pushed."""
+    admin = await hass_ws_client(hass)
+    response = await _cmd(
+        admin,
+        type=f"{DOMAIN}/register_device",
+        device_id=DEVICE_A,
+        name="no push",
+        platform="android",
+        app_version="0.1.0",
+        encryption_key=new_key(),
+    )
+    assert response["success"]
+    assert response["result"]["plan"] == "unverified"
+
+    devices = await _cmd(admin, type=f"{DOMAIN}/devices/list")
+    assert devices["result"][0]["push_ready"] is False
+
+    await _cmd(admin, type=f"{DOMAIN}/definitions/save", definition=DOORBELL)
+    await hass.services.async_call(
+        DOMAIN, "trigger_call", {"call_id": "front_door"}, blocking=True
+    )
+    assert [p for p in pushes if p["kind"] == "incoming_call"] == []
+    # The phone can still load the configuration and the call.
+    response = await _cmd(admin, type=f"{DOMAIN}/get_config", device_id=DEVICE_A)
+    assert response["result"]["definitions"][0]["id"] == "front_door"

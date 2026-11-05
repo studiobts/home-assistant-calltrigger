@@ -70,6 +70,9 @@ export class CbDevicesView extends LitElement {
                     <div class="name">
                       ${device.name}
                       ${device.revoked ? html`<span class="badge warn">revoked</span>` : nothing}
+                      ${!device.revoked && !device.push_ready
+                        ? html`<span class="badge warn" title="This phone cannot ring">no push</span>`
+                        : nothing}
                       <span class="badge ${device.plan === "pro" ? "on" : ""}">${device.plan}</span>
                     </div>
                     <div class="muted">

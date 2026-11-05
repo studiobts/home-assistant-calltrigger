@@ -129,7 +129,9 @@ def _app_definition(definition: CallDefinition) -> dict[str, Any]:
         vol.Required("name"): vol.All(str, vol.Length(min=1, max=100)),
         vol.Required("platform"): vol.In(["android", "ios"]),
         vol.Required("app_version"): vol.All(str, vol.Length(max=32)),
-        vol.Required("relay_token"): vol.All(str, vol.Length(min=1, max=4096)),
+        # Missing while the phone cannot register with the relay (no push
+        # service, relay unreachable): the device works, but cannot ring.
+        vol.Optional("relay_token", default=""): vol.All(str, vol.Length(max=4096)),
         vol.Required("encryption_key"): vol.All(str, _encryption_key),
         vol.Optional("license"): vol.All(str, vol.Length(max=8192)),
     }

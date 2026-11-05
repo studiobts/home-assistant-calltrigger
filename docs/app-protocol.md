@@ -14,7 +14,10 @@ OAuth tokens. All commands below are prefixed with `call_bridge/`.
 
 | Command | Fields | Result |
 |---|---|---|
-| `register_device` | `device_id`, `name`, `platform` (`android`/`ios`), `app_version`, `relay_token`, `encryption_key` (base64), `license?` | `protocol_version`, `config_version`, `plan` |
+| `register_device` | `device_id`, `name`, `platform` (`android`/`ios`), `app_version`, `relay_token?`, `encryption_key` (base64), `license?` | `protocol_version`, `config_version`, `plan` |
+
+Without `relay_token` (no push service, relay unreachable) the device works
+but is never pushed: the panel shows it as "no push".
 
 A device belongs to the user that registered it. A revoked device is refused
 until an admin deletes it from the panel.

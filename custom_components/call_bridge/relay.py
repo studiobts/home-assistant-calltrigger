@@ -67,10 +67,11 @@ class RelayClient:
         payload: dict[str, Any],
         high_priority: bool,
     ) -> None:
-        """Send the same message to several devices in parallel."""
+        """Send the same message to the devices that have push, in parallel."""
         await asyncio.gather(
             *(
                 self.async_push(device, kind, payload, high_priority)
                 for device in devices
+                if device.relay_token
             )
         )

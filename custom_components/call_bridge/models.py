@@ -99,6 +99,7 @@ class Device:
     platform: str
     app_version: str
     # Opaque token issued by the relay: the only address of the phone.
+    # Empty when the phone has no push (it cannot ring).
     relay_token: str
     # Base64 AES-256 key used to encrypt push payloads for this device.
     encryption_key: str
@@ -119,6 +120,7 @@ class Device:
         data = self.as_dict()
         for secret in ("relay_token", "encryption_key", "license"):
             data.pop(secret)
+        data["push_ready"] = bool(self.relay_token)
         return data
 
 

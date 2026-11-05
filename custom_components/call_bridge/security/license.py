@@ -43,7 +43,7 @@ def verify_license(
     token: str | None, relay_token: str, public_key_pem: str = RELAY_PUBLIC_KEY_PEM
 ) -> License:
     """Return the verified license, or an unverified one if anything is wrong."""
-    if not token or not public_key_pem:
+    if not token or not relay_token or not public_key_pem:
         return License()
     try:
         claims = jwt.decode(

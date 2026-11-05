@@ -2127,6 +2127,7 @@ var pt = class extends N {
                     <div class="name">
                       ${e.name}
                       ${e.revoked ? T`<span class="badge warn">revoked</span>` : D}
+                      ${!e.revoked && !e.push_ready ? T`<span class="badge warn" title="This phone cannot ring">no push</span>` : D}
                       <span class="badge ${e.plan === "pro" ? "on" : ""}">${e.plan}</span>
                     </div>
                     <div class="muted">

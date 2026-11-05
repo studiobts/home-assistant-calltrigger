@@ -146,6 +146,8 @@ export interface Device {
   app_version: string;
   plan: string;
   capabilities: Record<string, unknown>;
+  /** False when the phone could not register for push: it cannot ring. */
+  push_ready: boolean;
   revoked: boolean;
   registered_at: string;
   last_seen: string;
