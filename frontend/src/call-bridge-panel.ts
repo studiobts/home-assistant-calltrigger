@@ -5,6 +5,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { api } from "./api";
 import "./editor/call-editor";
+import { applyHomeAssistantFixes } from "./ha-fixes";
 import { sharedStyles } from "./styles";
 import type { CallDefinition, Device, HaUser, HomeAssistant, PanelInfo } from "./types";
 import "./views/calls-view";
@@ -12,6 +13,8 @@ import "./views/devices-view";
 import "./views/history-view";
 
 type Tab = "calls" | "devices" | "history";
+
+applyHomeAssistantFixes();
 
 const TABS: readonly (readonly [Tab, string, string])[] = [
   ["calls", "Calls", "mdi:phone-ring"],
@@ -60,6 +63,10 @@ export class CallBridgePanel extends LitElement {
     // `hass` arrives after the element is created: load once it is there.
     if (this.hass && !this._loaded) {
       this._loaded = true;
+      // The automation editors used by the call editor (trigger picker,
+      // buttons) take their strings from the Settings panel, which Home
+      // Assistant loads only inside Settings.
+      void this.hass.loadFragmentTranslation("config");
       void this._load();
     }
   }

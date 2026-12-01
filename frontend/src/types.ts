@@ -13,6 +13,8 @@ export interface HomeAssistant {
   user: { id: string; name: string; is_admin: boolean };
   language: string;
   callWS<T>(msg: Record<string, unknown>): Promise<T>;
+  /** Loads the frontend strings of a panel (e.g. "config"). */
+  loadFragmentTranslation(fragment: string): Promise<unknown>;
   connection: {
     subscribeMessage<T>(callback: (message: T) => void, msg: Record<string, unknown>): Promise<() => void>;
   };
