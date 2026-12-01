@@ -16,12 +16,13 @@ STORAGE_VERSION: Final = 1
 
 # Push relay (Firebase Cloud Functions). The URL is a constant on purpose:
 # it must not be configurable, so a tampered config cannot redirect pushes.
-# TODO: set the real URL once the relay is deployed.
-RELAY_URL: Final = "https://relay.call-bridge.invalid"
+RELAY_URL: Final = "https://call-bridge-for-home-assistant.web.app/api"
 
 # Ed25519 public key (PEM) used to verify licenses signed by the relay.
-# TODO: replace with the relay public key once it is generated.
-RELAY_PUBLIC_KEY_PEM: Final = ""
+RELAY_PUBLIC_KEY_PEM: Final = """-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAnl38fayBrWQg+wuTvY29xdyBffaQQ+qT4QiXngC1OA4=
+-----END PUBLIC KEY-----
+"""
 
 # Frontend panel.
 PANEL_URL_PATH: Final = "call-bridge"
