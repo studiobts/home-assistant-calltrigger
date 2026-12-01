@@ -3,6 +3,7 @@
 // value through a callback.
 
 import { html, nothing, type TemplateResult } from "lit";
+import { live } from "lit/directives/live.js";
 import type { HomeAssistant } from "../types";
 
 type Change<T> = (value: T) => void;
@@ -115,10 +116,18 @@ export const multiCheck = (
   </div>
 `;
 
+/** Display name of an entity, falling back to its id. */
+const entityName = (hass: HomeAssistant, id: string): string =>
+  (hass.states[id]?.attributes.friendly_name as string | undefined) ?? id;
+
 /**
- * Entity picker: a text input suggesting the entity ids of the given domains.
- * It does not depend on Home Assistant internal elements, which are not a
- * stable API for custom panels.
+ * Entity picker.
+ * - Limited to some domains (cameras, images, buttons): a native select,
+ *   which behaves the same in every browser and in the companion app.
+ * - Any entity (possibly thousands): a text input with suggestions; picking a
+ *   suggestion is applied at once, typed text when the field loses focus.
+ * It does not use Home Assistant internal elements, which are not a stable
+ * API for custom panels.
  */
 export const entityField = (
   hass: HomeAssistant,
@@ -127,24 +136,45 @@ export const entityField = (
   domains: string[],
   onChange: Change<string>,
 ): TemplateResult => {
-  const listId = `entities-${domains.join("-") || "all"}`;
   const ids = Object.keys(hass.states)
     .filter((id) => domains.length === 0 || domains.includes(id.split(".")[0]))
-    .sort();
+    .sort((a, b) => entityName(hass, a).localeCompare(entityName(hass, b)));
+
+  if (domains.length) {
+    // Keep a configured entity listed even if it no longer exists.
+    if (value && !ids.includes(value)) ids.unshift(value);
+    return html`
+      <label class="field grow">
+        ${label}
+        <select @change=${(e: Event) => onChange((e.target as HTMLSelectElement).value)}>
+          <option value="" ?selected=${!value}>—</option>
+          ${ids.map(
+            (id) =>
+              html`<option value=${id} ?selected=${id === value}>
+                ${entityName(hass, id)}${entityName(hass, id) === id ? "" : ` (${id})`}
+              </option>`,
+          )}
+        </select>
+      </label>
+    `;
+  }
+
+  const apply = (e: Event, onlyKnown: boolean) => {
+    const entered = (e.target as HTMLInputElement).value.trim();
+    if (!onlyKnown || entered in hass.states) onChange(entered);
+  };
   return html`
     <label class="field grow">
       ${label}
       <input
-        list=${listId}
-        .value=${value ?? ""}
-        placeholder=${domains.length ? `${domains[0]}.…` : "domain.entity"}
-        @change=${(e: Event) => onChange((e.target as HTMLInputElement).value.trim())}
+        list="entities-all"
+        .value=${live(value ?? "")}
+        placeholder="domain.entity"
+        @input=${(e: Event) => apply(e, true)}
+        @change=${(e: Event) => apply(e, false)}
       />
-      <datalist id=${listId}>
-        ${ids.map(
-          (id) =>
-            html`<option value=${id}>${hass.states[id].attributes.friendly_name ?? id}</option>`,
-        )}
+      <datalist id="entities-all">
+        ${ids.map((id) => html`<option value=${id}>${entityName(hass, id)}</option>`)}
       </datalist>
     </label>
   `;

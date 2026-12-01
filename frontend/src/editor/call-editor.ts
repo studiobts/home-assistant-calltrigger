@@ -1,6 +1,6 @@
 // Call editor: holds the definition being edited and saves it.
 
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, type PropertyValues } from "lit";
 import { api } from "../api";
 import { CALL_TYPES } from "../presets";
 import { sharedStyles } from "../styles";
@@ -33,6 +33,7 @@ export class CbCallEditor extends LitElement {
     devices: { attribute: false },
     users: { attribute: false },
     isNew: { type: Boolean },
+    _draft: { state: true },
     _section: { state: true },
     _dirty: { state: true },
     _saving: { state: true },
@@ -45,6 +46,8 @@ export class CbCallEditor extends LitElement {
   declare devices: Device[];
   declare users: HaUser[];
   declare isNew: boolean;
+  /** Working copy, edited by the sections and saved on "Save". */
+  declare _draft: CallDefinition;
   declare _section: Section;
   declare _dirty: boolean;
   declare _saving: boolean;
@@ -57,15 +60,27 @@ export class CbCallEditor extends LitElement {
     this._saving = false;
   }
 
+  /**
+   * `definition` is the call opened for editing. The panel sets it again at
+   * every re-render (every Home Assistant state change), so the edits live
+   * in `_draft`, reset only when a different call is opened.
+   */
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("definition") && changed.get("definition") !== this.definition) {
+      this._draft = this.definition;
+      this._dirty = false;
+    }
+  }
+
   private _onChange(e: CustomEvent<CallDefinition>): void {
-    this.definition = e.detail;
+    this._draft = e.detail;
     this._dirty = true;
     this._error = undefined;
   }
 
   /** Only the checks that protect identifiers; the rest is trusted. */
   private _validate(): string | undefined {
-    const { id, name } = this.definition;
+    const { id, name } = this._draft;
     if (!name.trim()) return "The call needs a name.";
     if (!ID_PATTERN.test(id)) return "The id may only contain lowercase letters, digits and _.";
     if (this.isNew && this.definitions.some((d) => d.id === id)) return `The id "${id}" is already used.`;
@@ -77,7 +92,7 @@ export class CbCallEditor extends LitElement {
     if (this._error) return;
     this._saving = true;
     try {
-      await api.saveDefinition(this.hass, this.definition);
+      await api.saveDefinition(this.hass, this._draft);
       this._close();
     } catch (err) {
       this._error = (err as { message?: string }).message ?? String(err);
@@ -95,13 +110,13 @@ export class CbCallEditor extends LitElement {
   }
 
   protected override render() {
-    const type = CALL_TYPES[this.definition.type];
+    const type = CALL_TYPES[this._draft.type];
     return html`
       <div class="stack" @cb-definition-changed=${this._onChange}>
         <div class="spread header">
           <div class="title">
             <ha-icon icon=${type?.icon ?? "mdi:phone-ring"}></ha-icon>
-            <h2>${this.isNew ? "New call" : this.definition.name}</h2>
+            <h2>${this.isNew ? "New call" : this._draft.name}</h2>
           </div>
           <div class="row">
             <button @click=${this._cancel}>Cancel</button>
@@ -129,7 +144,7 @@ export class CbCallEditor extends LitElement {
   }
 
   private _renderSection() {
-    const d = this.definition;
+    const d = this._draft;
     switch (this._section) {
       case "general":
         return html`<cb-general-section .hass=${this.hass} .definition=${d} .devices=${this.devices} .users=${this.users} .isNew=${this.isNew}></cb-general-section>`;
