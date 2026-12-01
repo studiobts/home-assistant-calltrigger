@@ -13,6 +13,8 @@ jobs:
       - uses: home-assistant/actions/hassfest@master
 
   hacs:
+    # The HACS action can only validate public repositories.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     steps:
       - uses: hacs/action@main
@@ -29,6 +31,10 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r requirements_test.txt ruff
+      # The panel depends on the frontend integration, whose package is not a
+      # dependency of the test framework: install the version Home Assistant pins.
+      - run: |
+          pip install "$(python -c 'import json, pathlib, homeassistant.components.frontend as f; print(json.loads((pathlib.Path(f.__file__).parent / "manifest.json").read_text())["requirements"][0])')"
       - run: ruff check .
       - run: pytest
 
