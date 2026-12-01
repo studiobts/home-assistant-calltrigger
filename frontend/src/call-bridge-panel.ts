@@ -6,7 +6,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { api } from "./api";
 import "./editor/call-editor";
 import { sharedStyles } from "./styles";
-import type { CallDefinition, Device, HaUser, HomeAssistant } from "./types";
+import type { CallDefinition, Device, HaUser, HomeAssistant, PanelInfo } from "./types";
 import "./views/calls-view";
 import "./views/devices-view";
 import "./views/history-view";
@@ -23,6 +23,7 @@ export class CallBridgePanel extends LitElement {
   static override properties = {
     hass: { attribute: false },
     narrow: { type: Boolean },
+    panel: { attribute: false },
     _tab: { state: true },
     _editing: { state: true },
     _isNew: { state: true },
@@ -34,6 +35,8 @@ export class CallBridgePanel extends LitElement {
 
   declare hass: HomeAssistant;
   declare narrow: boolean;
+  /** Set by Home Assistant; its config carries the integration version. */
+  declare panel: PanelInfo | undefined;
   declare _tab: Tab;
   declare _editing: CallDefinition | undefined;
   declare _isNew: boolean;
@@ -88,7 +91,9 @@ export class CallBridgePanel extends LitElement {
     return html`
       <div class="toolbar">
         <ha-menu-button .hass=${this.hass} .narrow=${this.narrow}></ha-menu-button>
-        <div class="title">Call Bridge</div>
+        <div class="title">
+          Call Bridge${this.panel?.config.version ? html`<span class="version">v${this.panel.config.version}</span>` : nothing}
+        </div>
       </div>
       ${this._editing
         ? nothing
@@ -169,7 +174,15 @@ export class CallBridgePanel extends LitElement {
       }
 
       .title {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
         font-size: 20px;
+      }
+
+      .version {
+        font-size: 12px;
+        opacity: 0.7;
       }
 
       .tabs {

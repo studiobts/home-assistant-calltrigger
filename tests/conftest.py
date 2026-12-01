@@ -58,7 +58,9 @@ DOORBELL = {
     "enabled": True,
     "type": "doorbell",
     "priority": "high",
-    "triggers": [{"kind": "state", "entity_id": "binary_sensor.doorbell", "to": "on"}],
+    "triggers": [
+        {"trigger": "state", "entity_id": "binary_sensor.doorbell", "to": "on"}
+    ],
     "conditions": [],
     "targets": {"device_ids": [], "user_ids": []},
     "ring": {"timeout": 30, "cooldown": 0},
@@ -69,11 +71,28 @@ DOORBELL = {
     "actions": [
         {
             "id": "open",
-            "kind": "service",
+            "kind": "script",
             "label": "Open",
-            "service": "input_boolean.turn_on",
-            "data": {"entity_id": "input_boolean.door"},
+            "sequence": [
+                {
+                    "action": "input_boolean.turn_on",
+                    "target": {"entity_id": "input_boolean.door"},
+                }
+            ],
             "close_call_after": True,
+        },
+        {
+            "id": "disarm",
+            "kind": "script",
+            "label": "Disarm",
+            "requires_code": True,
+            "sequence": [
+                {
+                    "action": "input_text.set_value",
+                    "target": {"entity_id": "input_text.code"},
+                    "data": {"value": "{{ code }}"},
+                }
+            ],
         },
         {"id": "call_police", "kind": "tel", "label": "112", "target": "112"},
     ],

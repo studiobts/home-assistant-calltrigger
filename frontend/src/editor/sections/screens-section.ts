@@ -1,22 +1,15 @@
-// Screen layout as a list of rows and columns. The drag & drop builder will
+// Step 6: screen layout as rows of 1-4 columns. The drag & drop builder will
 // edit the same structure later.
 
 import { css, html, type TemplateResult } from "lit";
-import {
-  addMenu,
-  checkField,
-  entityField,
-  iconButton,
-  numberField,
-  selectField,
-  textField,
-} from "../../components/fields";
+import { form, options, type FieldSchema, type FormData } from "../../components/form";
+import { iconButton } from "../../components/fields";
 import { sharedStyles } from "../../styles";
 import type { Column, DataSource, ElementType, Row, ScreenElement, ScreenName } from "../../types";
 import { moveAt, removeAt, replaceAt } from "../../utils";
 import { SectionBase } from "../section-base";
 
-const ELEMENTS: readonly (readonly [ElementType, string])[] = [
+export const ELEMENTS: readonly (readonly [ElementType, string])[] = [
   ["stream", "Live stream"],
   ["snapshot", "Snapshot"],
   ["image", "Image"],
@@ -30,16 +23,39 @@ const ELEMENTS: readonly (readonly [ElementType, string])[] = [
   ["divider", "Divider"],
 ];
 
-const TEXT_STYLES = [
+const TEXT_STYLES = options([
   ["title", "Title"],
   ["body", "Body"],
   ["warning", "Warning"],
-] as const;
+]);
 
-const SCREENS: readonly (readonly [ScreenName, string, string])[] = [
+export const SCREENS: readonly (readonly [ScreenName, string, string])[] = [
   ["ringing", "Ringing", "Shown while the phone rings, before the answer."],
   ["active", "Active call", "Shown after the answer."],
 ];
+
+const LABELS = {
+  type: "Element",
+  camera_entity: "Camera",
+  muted: "Muted",
+  source: "Data source",
+  image_entity: "Image entity",
+  url: "or image URL",
+  text: "Static text",
+  style: "Style",
+  entity_id: "Entity",
+  entity_ids: "Entities",
+  seconds: "Seconds",
+  action_id: "Action",
+  span: "Width",
+  height: "Height",
+};
+
+const HELPERS = {
+  text: "Used when no data source is chosen.",
+  height: "Share of the free space. Empty: fit the content.",
+  span: "Share of the row width.",
+};
 
 export class CbScreensSection extends SectionBase {
   static override properties = { ...SectionBase.properties, _screen: { state: true } };
@@ -59,85 +75,94 @@ export class CbScreensSection extends SectionBase {
     this.patch({ screens: { ...this.definition.screens, [this._screen]: { rows } } });
   }
 
-  private _setColumn(rowIndex: number, colIndex: number, column: Column): void {
-    const row = this._rows[rowIndex];
-    this._setRows(replaceAt(this._rows, rowIndex, { ...row, columns: replaceAt(row.columns, colIndex, column) }));
+  private _setRow(index: number, row: Row): void {
+    this._setRows(replaceAt(this._rows, index, row));
   }
 
-  /** Data source choices of the given kinds, for the `source` field. */
-  private _sources(kinds: DataSource["kind"][]): [string, string][] {
+  /** Data sources of the given kinds, as select options. */
+  private _sources(kinds: DataSource["kind"][]) {
+    return options(
+      this.definition.data_sources.filter((s) => kinds.includes(s.kind)).map((s) => [s.id, s.id] as const),
+    );
+  }
+
+  private _elementSchema(element: ScreenElement, columns: number): FieldSchema[] {
+    const source = (kinds: DataSource["kind"][]): FieldSchema => ({
+      name: "source",
+      selector: { select: { mode: "dropdown", options: this._sources(kinds) } },
+    });
+    const byType: Partial<Record<ElementType, FieldSchema[]>> = {
+      stream: [
+        { name: "camera_entity", required: true, selector: { entity: { filter: { domain: "camera" } } } },
+        { name: "muted", selector: { boolean: {} } },
+      ],
+      snapshot: [{ ...source(["snapshot"]), required: true }],
+      image: [
+        { name: "image_entity", selector: { entity: { filter: { domain: "image" } } } },
+        { name: "url", selector: { text: { type: "url" } } },
+      ],
+      text: [
+        source(["template"]),
+        { name: "text", selector: { text: {} } },
+        { name: "style", selector: { select: { mode: "dropdown", options: TEXT_STYLES } } },
+      ],
+      tts: [source(["template"]), { name: "text", selector: { text: {} } }],
+      entity: [{ name: "entity_id", required: true, selector: { entity: {} } }],
+      entity_list: [source(["active_entities"]), { name: "entity_ids", selector: { entity: { multiple: true } } }],
+      countdown: [{ name: "seconds", required: true, selector: { number: { min: 1, max: 3600, mode: "box" } } }],
+      button: [
+        {
+          name: "action_id",
+          required: true,
+          selector: {
+            select: {
+              mode: "dropdown",
+              options: this.definition.actions.map((a) => ({ value: a.id, label: a.label })),
+            },
+          },
+        },
+      ],
+    };
     return [
-      ["", "—"],
-      ...this.definition.data_sources
-        .filter((s) => kinds.includes(s.kind))
-        .map((s): [string, string] => [s.id, s.id]),
+      { name: "type", required: true, selector: { select: { mode: "dropdown", options: options(ELEMENTS) } } },
+      ...(byType[element.type] ?? []),
+      ...(columns > 1 ? [{ name: "span", selector: { number: { min: 1, max: 4, mode: "box" } } }] : []),
     ];
   }
 
-  private _elementFields(el: ScreenElement, set: (el: ScreenElement) => void): TemplateResult | string {
-    const source = (kinds: DataSource["kind"][], label = "Data source") =>
-      selectField(label, el.source ?? "", this._sources(kinds), (v) => set({ ...el, source: v || undefined }));
-    switch (el.type) {
-      case "stream":
-        return html`${entityField(this.hass, "Camera", el.camera_entity, ["camera"], (camera_entity) => set({ ...el, camera_entity }))}
-          ${checkField("Muted", el.muted, (muted) => set({ ...el, muted }))}`;
-      case "snapshot":
-        return source(["snapshot"]);
-      case "image":
-        return html`${entityField(this.hass, "Image entity", el.image_entity, ["image"], (v) => set({ ...el, image_entity: v || undefined }))}
-          ${textField("or URL", el.url, (v) => set({ ...el, url: v || undefined }))}`;
-      case "text":
-        return html`${source(["template"])}
-          ${textField("or static text", el.text, (v) => set({ ...el, text: v || undefined }))}
-          ${selectField("Style", el.style ?? "body", TEXT_STYLES, (style) => set({ ...el, style }))}`;
-      case "tts":
-        return html`${source(["template"], "Text to read")}
-          ${textField("or static text", el.text, (v) => set({ ...el, text: v || undefined }))}`;
-      case "entity":
-        return entityField(this.hass, "Entity", el.entity_id, [], (entity_id) => set({ ...el, entity_id }));
-      case "entity_list":
-        return html`${source(["active_entities"])}
-          ${textField("or entities (comma separated)", el.entity_ids?.join(", "), (raw) =>
-            set({ ...el, entity_ids: raw ? raw.split(",").map((v) => v.trim()).filter(Boolean) : undefined }),
-          )}`;
-      case "countdown":
-        return numberField("Seconds", el.seconds, (seconds) => set({ ...el, seconds }), { min: 1 });
-      case "button":
-        return selectField(
-          "Action",
-          el.action_id ?? "",
-          [["", "—"], ...this.definition.actions.map((a): [string, string] => [a.id, a.label])],
-          (action_id) => set({ ...el, action_id: action_id || undefined }),
-        );
-      default:
-        return "";
-    }
+  private _onElement(rowIndex: number, colIndex: number, column: Column, v: FormData): void {
+    const { span, ...element } = v;
+    // A new type starts from an empty element.
+    const next: ScreenElement =
+      element.type !== column.element.type ? { type: element.type } : (element as ScreenElement);
+    const row = this._rows[rowIndex];
+    this._setRow(rowIndex, {
+      ...row,
+      columns: replaceAt(row.columns, colIndex, { element: next, ...(span ? { span } : {}) }),
+    });
   }
 
   private _renderColumn(rowIndex: number, colIndex: number, column: Column, count: number): TemplateResult {
-    const el = column.element;
-    const set = (next: ScreenElement) => this._setColumn(rowIndex, colIndex, { ...column, element: next });
     const row = this._rows[rowIndex];
+    const setColumns = (columns: Column[]) => this._setRow(rowIndex, { ...row, columns });
     return html`
       <div class="column">
         <div class="item-head">
-          ${selectField("Element", el.type, ELEMENTS, (type) => set({ type }))}
+          <span class="muted">Column ${colIndex + 1}</span>
           <span>
-            ${iconButton("mdi:arrow-left", "Move left", () =>
-              this._setRows(replaceAt(this._rows, rowIndex, { ...row, columns: moveAt(row.columns, colIndex, -1) })),
-              { disabled: colIndex === 0 })}
-            ${iconButton("mdi:arrow-right", "Move right", () =>
-              this._setRows(replaceAt(this._rows, rowIndex, { ...row, columns: moveAt(row.columns, colIndex, 1) })),
-              { disabled: colIndex === count - 1 })}
-            ${iconButton("mdi:close", "Remove", () =>
-              this._setRows(replaceAt(this._rows, rowIndex, { ...row, columns: removeAt(row.columns, colIndex) })),
-              { disabled: count === 1 })}
+            ${iconButton("mdi:arrow-left", "Move left", () => setColumns(moveAt(row.columns, colIndex, -1)), { disabled: colIndex === 0 })}
+            ${iconButton("mdi:arrow-right", "Move right", () => setColumns(moveAt(row.columns, colIndex, 1)), { disabled: colIndex === count - 1 })}
+            ${iconButton("mdi:close", "Remove column", () => setColumns(removeAt(row.columns, colIndex)), { disabled: count === 1 })}
           </span>
         </div>
-        <div class="row">
-          ${this._elementFields(el, set)}
-          ${count > 1 ? numberField("Width", column.span ?? 1, (span) => this._setColumn(rowIndex, colIndex, { ...column, span }), { min: 1, step: 1 }) : ""}
-        </div>
+        ${form(
+          this.hass,
+          this._elementSchema(column.element, count),
+          { ...column.element, span: column.span },
+          LABELS,
+          (v) => this._onElement(rowIndex, colIndex, column, v),
+          HELPERS,
+        )}
       </div>
     `;
   }
@@ -149,7 +174,8 @@ export class CbScreensSection extends SectionBase {
       <div class="stack">
         <div class="row">
           ${SCREENS.map(
-            ([name, label]) => html`<button class=${this._screen === name ? "primary" : ""} @click=${() => (this._screen = name)}>${label}</button>`,
+            ([name, label]) =>
+              html`<button class=${this._screen === name ? "primary" : ""} @click=${() => (this._screen = name)}>${label}</button>`,
           )}
         </div>
         <p class="hint">${info[2]} Rows are stacked from top to bottom; each row has 1 to 4 columns.</p>
@@ -165,22 +191,30 @@ export class CbScreensSection extends SectionBase {
                   ${iconButton("mdi:delete", "Remove row", () => this._setRows(removeAt(rows, r)))}
                 </span>
               </div>
-              <div class="row">
-                ${numberField("Height (relative, empty: fit content)", row.height, (height) =>
-                  this._setRows(replaceAt(rows, r, { ...row, height })), { min: 1 })}
-              </div>
+              ${form(
+                this.hass,
+                [{ name: "height", selector: { number: { min: 1, max: 10, mode: "box" } } }],
+                { height: row.height },
+                LABELS,
+                (v) => this._setRow(r, { ...row, height: v.height || undefined }),
+                HELPERS,
+              )}
               <div class="columns">
                 ${row.columns.map((column, c) => this._renderColumn(r, c, column, row.columns.length))}
               </div>
               ${row.columns.length < 4
-                ? addMenu("Add column", ELEMENTS, (type) =>
-                    this._setRows(replaceAt(rows, r, { ...row, columns: [...row.columns, { element: { type } }] })),
-                  )
+                ? html`<button @click=${() => this._setRow(r, { ...row, columns: [...row.columns, { element: { type: "text" } }] })}>
+                    <ha-icon icon="mdi:plus"></ha-icon>Add column
+                  </button>`
                 : ""}
             </div>
           `,
         )}
-        ${addMenu("Add row", ELEMENTS, (type) => this._setRows([...rows, { columns: [{ element: { type } }] }]))}
+        <div class="row">
+          <button @click=${() => this._setRows([...rows, { columns: [{ element: { type: "text" } }] }])}>
+            <ha-icon icon="mdi:plus"></ha-icon>Add row
+          </button>
+        </div>
       </div>
     `;
   }
@@ -195,12 +229,12 @@ export class CbScreensSection extends SectionBase {
       }
 
       .column {
-        flex: 1 1 260px;
+        flex: 1 1 280px;
         display: flex;
         flex-direction: column;
         gap: 8px;
         padding: 10px;
-        border-radius: 6px;
+        border-radius: 8px;
         background: var(--secondary-background-color, #f5f5f5);
       }
     `,

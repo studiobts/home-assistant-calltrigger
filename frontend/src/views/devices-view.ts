@@ -3,6 +3,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { api } from "../api";
 import { iconButton } from "../components/fields";
+import { form } from "../components/form";
 import { sharedStyles } from "../styles";
 import type { CallDefinition, Device, HaUser, HomeAssistant } from "../types";
 import { formatDate } from "../utils";
@@ -14,12 +15,17 @@ export class CbDevicesView extends LitElement {
     devices: { attribute: false },
     users: { attribute: false },
     definitions: { attribute: false },
+    _renaming: { state: true },
+    _name: { state: true },
   };
 
   declare hass: HomeAssistant;
   declare devices: Device[];
   declare users: HaUser[];
   declare definitions: CallDefinition[];
+  /** Device whose rename form is open. */
+  declare _renaming: string | undefined;
+  declare _name: string | undefined;
 
   private async _run(action: () => Promise<void>): Promise<void> {
     try {
@@ -30,11 +36,30 @@ export class CbDevicesView extends LitElement {
     }
   }
 
-  private _rename(device: Device): void {
-    const name = prompt("Device name", device.name)?.trim();
+  private _saveName(device: Device): void {
+    const name = this._name?.trim();
+    this._renaming = undefined;
     if (name && name !== device.name) {
       void this._run(() => api.renameDevice(this.hass, device.id, name));
     }
+  }
+
+  private _renderRename(device: Device) {
+    return html`
+      <div class="rename">
+        ${form(
+          this.hass,
+          [{ name: "name", required: true, selector: { text: {} } }],
+          { name: this._name },
+          { name: "Device name" },
+          (v) => (this._name = v.name),
+        )}
+        <div class="row">
+          <button @click=${() => (this._renaming = undefined)}>Cancel</button>
+          <button class="primary" ?disabled=${!this._name?.trim()} @click=${() => this._saveName(device)}>Save</button>
+        </div>
+      </div>
+    `;
   }
 
   private _revoke(device: Device): void {
@@ -81,12 +106,16 @@ export class CbDevicesView extends LitElement {
                     </div>
                   </div>
                   <div class="tools">
-                  ${iconButton("mdi:pencil", "Rename", () => this._rename(device))}
+                  ${iconButton("mdi:pencil", "Rename", () => {
+                    this._renaming = device.id;
+                    this._name = device.name;
+                  })}
                   ${device.revoked
                     ? nothing
                     : iconButton("mdi:cancel", "Revoke", () => this._revoke(device))}
                   ${iconButton("mdi:delete", "Delete", () => this._delete(device))}
                   </div>
+                  ${this._renaming === device.id ? this._renderRename(device) : nothing}
                 </div>
               `,
             )}
@@ -108,6 +137,13 @@ export class CbDevicesView extends LitElement {
         display: flex;
         gap: 4px;
         margin-left: auto;
+      }
+
+      .rename {
+        flex-basis: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
       }
 
       .device.revoked {

@@ -1,67 +1,89 @@
-// Who receives the call and how it rings.
+// Step 3: who receives the call and how it rings.
 
 import { html } from "lit";
-import { checkField, multiCheck, numberField, textField } from "../../components/fields";
-import type { Targets } from "../../types";
+import { form, type FormData } from "../../components/form";
 import { SectionBase } from "../section-base";
 
+const LABELS = {
+  device_ids: "Devices",
+  user_ids: "Users (all their devices)",
+  timeout: "Ring timeout",
+  cooldown: "Cooldown",
+  ringtone: "Ringtone",
+  broadcast: "Keep ringing on the other devices after an answer",
+  escalation: "If nobody answers, call other recipients",
+  escalation_device_ids: "Escalation devices",
+  escalation_user_ids: "Escalation users",
+  escalation_timeout: "Escalation ring timeout",
+};
+
+const HELPERS = {
+  device_ids: "With no device and no user selected, every paired device rings.",
+  cooldown: "New triggers are ignored for this time after a call starts.",
+  ringtone: "Empty: the phone's default ringtone.",
+};
+
 export class CbRecipientsSection extends SectionBase {
-  private _targets(targets: Targets, onChange: (t: Targets) => void) {
-    return html`
-      ${multiCheck("Devices", targets.device_ids, this.deviceOptions, (device_ids) =>
-        onChange({ ...targets, device_ids }),
-      )}
-      ${multiCheck("Users (all their devices)", targets.user_ids, this.userOptions, (user_ids) =>
-        onChange({ ...targets, user_ids }),
-      )}
-    `;
+  private _onChange(v: FormData): void {
+    const ring = this.definition.ring;
+    this.patch({
+      targets: { device_ids: v.device_ids ?? [], user_ids: v.user_ids ?? [] },
+      ring: {
+        ...ring,
+        timeout: v.timeout,
+        cooldown: v.cooldown,
+        ringtone: v.ringtone || undefined,
+        broadcast: v.broadcast ?? false,
+        escalation: v.escalation
+          ? {
+              targets: { device_ids: v.escalation_device_ids ?? [], user_ids: v.escalation_user_ids ?? [] },
+              timeout: v.escalation_timeout ?? ring.timeout,
+            }
+          : null,
+      },
+    });
   }
 
   protected override render() {
-    const d = this.definition;
-    const ring = d.ring;
+    const { targets, ring } = this.definition;
     const escalation = ring.escalation;
+    const select = (choices: [string, string][]) => ({
+      select: { multiple: true, mode: "list", options: choices.map(([value, label]) => ({ value, label })) },
+    });
+    const seconds = (min: number, max: number) => ({
+      number: { min, max, step: 1, mode: "box", unit_of_measurement: "s" },
+    });
+    const schema = [
+      { name: "device_ids", selector: select(this.deviceOptions) },
+      { name: "user_ids", selector: select(this.userOptions) },
+      { name: "timeout", required: true, selector: seconds(5, 600) },
+      { name: "cooldown", required: true, selector: seconds(0, 3600) },
+      { name: "ringtone", selector: { text: {} } },
+      { name: "broadcast", selector: { boolean: {} } },
+      { name: "escalation", selector: { boolean: {} } },
+      ...(escalation
+        ? [
+            { name: "escalation_device_ids", selector: select(this.deviceOptions) },
+            { name: "escalation_user_ids", selector: select(this.userOptions) },
+            { name: "escalation_timeout", required: true, selector: seconds(5, 600) },
+          ]
+        : []),
+    ];
+    const data = {
+      device_ids: targets.device_ids,
+      user_ids: targets.user_ids,
+      timeout: ring.timeout,
+      cooldown: ring.cooldown,
+      ringtone: ring.ringtone,
+      broadcast: ring.broadcast ?? false,
+      escalation: !!escalation,
+      escalation_device_ids: escalation?.targets.device_ids ?? [],
+      escalation_user_ids: escalation?.targets.user_ids ?? [],
+      escalation_timeout: escalation?.timeout,
+    };
     return html`
-      <div class="stack">
-        <h3>Recipients</h3>
-        <p class="hint">With no device and no user selected, every paired device rings.</p>
-        ${this._targets(d.targets, (targets) => this.patch({ targets }))}
-
-        <h3>Ringing</h3>
-        <div class="row">
-          ${numberField("Timeout (s)", ring.timeout, (timeout) => this.patch({ ring: { ...ring, timeout } }), { min: 5 })}
-          ${numberField("Cooldown (s)", ring.cooldown, (cooldown) => this.patch({ ring: { ...ring, cooldown } }), { min: 0 })}
-          ${textField("Ringtone", ring.ringtone, (ringtone) => this.patch({ ring: { ...ring, ringtone: ringtone || undefined } }), { placeholder: "default" })}
-        </div>
-        <p class="hint">The cooldown ignores new triggers for a while after a call starts.</p>
-        ${checkField("Keep ringing on the other devices after an answer (broadcast)", ring.broadcast, (broadcast) =>
-          this.patch({ ring: { ...ring, broadcast } }),
-        )}
-
-        <h3>Escalation</h3>
-        ${checkField("If nobody answers, call other recipients", !!escalation, (on) =>
-          this.patch({
-            ring: {
-              ...ring,
-              escalation: on ? { targets: { device_ids: [], user_ids: [] }, timeout: ring.timeout } : null,
-            },
-          }),
-        )}
-        ${escalation
-          ? html`
-              <div class="item">
-                ${this._targets(escalation.targets, (targets) =>
-                  this.patch({ ring: { ...ring, escalation: { ...escalation, targets } } }),
-                )}
-                <div class="row">
-                  ${numberField("Escalation timeout (s)", escalation.timeout, (timeout) =>
-                    this.patch({ ring: { ...ring, escalation: { ...escalation, timeout } } }),
-                  )}
-                </div>
-              </div>
-            `
-          : ""}
-      </div>
+      ${this.deviceOptions.length ? "" : html`<p class="hint">No phone paired yet: every phone paired later will ring.</p>`}
+      ${form(this.hass, schema, data, LABELS, (v) => this._onChange(v), HELPERS)}
     `;
   }
 }

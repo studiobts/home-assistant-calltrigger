@@ -45,13 +45,13 @@ const ACKNOWLEDGE: Action = {
   visible_in: ["ringing", "active"],
 };
 
+// The sequence is left empty: the wizard asks for it.
 const OPEN_DOOR: Action = {
   id: "open",
-  kind: "service",
+  kind: "script",
   label: "Open",
   style: "primary",
-  service: "lock.unlock",
-  data: { entity_id: "" },
+  sequence: [],
   visible_in: ["ringing", "active"],
   require_biometric: true,
   close_call_after: true,
@@ -109,6 +109,6 @@ export const newDefinition = (type: CallType, id: string): CallDefinition => {
     ],
     screens: screens(camera ? "camera" : "text", actions),
     actions,
-    options: { preview_on_lock_screen: true },
+    options: { preview_on_lock_screen: true, automation_only: false },
   };
 };

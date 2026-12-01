@@ -2,51 +2,138 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/studiobts/home-assistant-call-bridge/schema/call-definition.schema.json",
   "title": "Call Bridge call definition",
-  "description": "Protocol version 1. Shared contract between the integration panel and the mobile app.",
+  "description": "Protocol version 1, integration 0.2.0. Shared contract between the integration panel and the mobile app.",
   "type": "object",
-  "required": ["id", "name"],
+  "required": [
+    "id",
+    "name"
+  ],
   "properties": {
-    "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
-    "name": { "type": "string" },
-    "enabled": { "type": "boolean", "default": true },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "name": {
+      "type": "string"
+    },
+    "enabled": {
+      "type": "boolean",
+      "default": true
+    },
     "type": {
-      "enum": ["doorbell", "intrusion", "person", "fire", "gas", "flood", "sos", "gate", "fault", "delivery", "custom"],
+      "enum": [
+        "doorbell",
+        "intrusion",
+        "person",
+        "fire",
+        "gas",
+        "flood",
+        "sos",
+        "gate",
+        "fault",
+        "delivery",
+        "custom"
+      ],
       "default": "custom"
     },
-    "priority": { "enum": ["critical", "high", "normal"], "default": "normal" },
-    "triggers": { "type": "array", "items": { "$ref": "#/$defs/trigger" } },
-    "conditions": { "type": "array", "items": { "$ref": "#/$defs/condition" } },
-    "targets": { "$ref": "#/$defs/targets" },
+    "priority": {
+      "enum": [
+        "critical",
+        "high",
+        "normal"
+      ],
+      "default": "normal"
+    },
+    "triggers": {
+      "type": "array",
+      "description": "Home Assistant automation triggers (native trigger editor format).",
+      "items": {
+        "type": "object"
+      }
+    },
+    "conditions": {
+      "type": "array",
+      "description": "Home Assistant automation conditions (native condition editor format), all must be true.",
+      "items": {
+        "type": "object"
+      }
+    },
+    "targets": {
+      "$ref": "#/$defs/targets"
+    },
     "ring": {
       "type": "object",
       "properties": {
-        "timeout": { "type": "number", "default": 30 },
-        "cooldown": { "type": "number", "default": 10 },
-        "ringtone": { "type": "string" },
-        "broadcast": { "type": "boolean", "default": false, "description": "Keep ringing on the other devices after an answer." },
+        "timeout": {
+          "type": "number",
+          "default": 30
+        },
+        "cooldown": {
+          "type": "number",
+          "default": 10
+        },
+        "ringtone": {
+          "type": "string"
+        },
+        "broadcast": {
+          "type": "boolean",
+          "default": false,
+          "description": "Keep ringing on the other devices after an answer."
+        },
         "escalation": {
-          "type": ["object", "null"],
+          "type": [
+            "object",
+            "null"
+          ],
           "properties": {
-            "targets": { "$ref": "#/$defs/targets" },
-            "timeout": { "type": "number" }
+            "targets": {
+              "$ref": "#/$defs/targets"
+            },
+            "timeout": {
+              "type": "number"
+            }
           }
         }
       }
     },
-    "data_sources": { "type": "array", "items": { "$ref": "#/$defs/data_source" } },
+    "data_sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/data_source"
+      }
+    },
     "screens": {
       "type": "object",
       "properties": {
-        "ringing": { "$ref": "#/$defs/screen" },
-        "active": { "$ref": "#/$defs/screen" }
+        "ringing": {
+          "$ref": "#/$defs/screen"
+        },
+        "active": {
+          "$ref": "#/$defs/screen"
+        }
       }
     },
-    "actions": { "type": "array", "items": { "$ref": "#/$defs/action" } },
+    "actions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/action"
+      }
+    },
     "options": {
       "type": "object",
       "properties": {
-        "preview_on_lock_screen": { "type": "boolean", "default": true },
-        "preview_stream_entity": { "type": "string" }
+        "preview_on_lock_screen": {
+          "type": "boolean",
+          "default": true
+        },
+        "preview_stream_entity": {
+          "type": "string"
+        },
+        "automation_only": {
+          "type": "boolean",
+          "default": false,
+          "description": "No triggers: the call is started only by call_bridge.trigger_call."
+        }
       }
     }
   },
@@ -55,86 +142,163 @@
       "type": "object",
       "description": "Both lists empty means every device.",
       "properties": {
-        "device_ids": { "type": "array", "items": { "type": "string" } },
-        "user_ids": { "type": "array", "items": { "type": "string" } }
+        "device_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "user_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
-    },
-    "trigger": {
-      "type": "object",
-      "required": ["kind"],
-      "oneOf": [
-        {
-          "properties": { "kind": { "const": "state" }, "entity_id": { "type": "string" }, "from": { "type": "string" }, "to": { "type": "string" } },
-          "required": ["entity_id"]
-        },
-        {
-          "properties": { "kind": { "const": "numeric" }, "entity_id": { "type": "string" }, "above": { "type": "number" }, "below": { "type": "number" } },
-          "required": ["entity_id"]
-        },
-        {
-          "properties": { "kind": { "const": "pressed" }, "entity_id": { "type": "string" } },
-          "required": ["entity_id"]
-        },
-        {
-          "properties": { "kind": { "const": "event" }, "event_type": { "type": "string" }, "event_data": { "type": "object" } },
-          "required": ["event_type"]
-        }
-      ]
-    },
-    "condition": {
-      "type": "object",
-      "required": ["kind"],
-      "oneOf": [
-        {
-          "properties": { "kind": { "const": "state" }, "entity_id": { "type": "string" }, "state": { "type": "string" } },
-          "required": ["entity_id", "state"]
-        },
-        {
-          "properties": { "kind": { "const": "time" }, "after": { "type": "string" }, "before": { "type": "string" } }
-        }
-      ]
     },
     "data_source": {
       "type": "object",
-      "required": ["id", "kind"],
+      "required": [
+        "id",
+        "kind"
+      ],
       "oneOf": [
         {
-          "properties": { "id": { "type": "string" }, "kind": { "const": "snapshot" }, "entity_id": { "type": "string" } },
-          "required": ["entity_id"]
-        },
-        {
-          "properties": { "id": { "type": "string" }, "kind": { "const": "template" }, "template": { "type": "string" } },
-          "required": ["template"]
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "snapshot"
+            },
+            "entity_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "entity_id"
+          ]
         },
         {
           "properties": {
-            "id": { "type": "string" },
-            "kind": { "const": "active_entities" },
-            "entity_ids": { "type": "array", "items": { "type": "string" } },
-            "state": { "type": "string", "default": "on" }
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "template"
+            },
+            "template": {
+              "type": "string"
+            }
           },
-          "required": ["entity_ids"]
+          "required": [
+            "template"
+          ]
+        },
+        {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "active_entities"
+            },
+            "entity_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "state": {
+              "type": "string",
+              "default": "on"
+            }
+          },
+          "required": [
+            "entity_ids"
+          ]
         }
       ]
     },
     "action": {
       "type": "object",
-      "required": ["id", "kind", "label"],
+      "required": [
+        "id",
+        "kind",
+        "label"
+      ],
       "properties": {
-        "id": { "type": "string" },
-        "kind": { "enum": ["service", "acknowledge", "hangup", "tel", "url"] },
-        "label": { "type": "string" },
-        "icon": { "type": "string" },
-        "style": { "enum": ["primary", "secondary", "danger"] },
-        "service": { "type": "string", "description": "domain.service, for kind=service." },
-        "data": { "type": "object" },
-        "code_field": { "type": "string", "description": "Service data field filled with the code typed in the app." },
-        "target": { "type": "string", "description": "Phone number (tel) or URL (url)." },
-        "visible_in": { "type": "array", "items": { "enum": ["ringing", "active"] }, "default": ["active"] },
-        "require_confirm": { "type": "boolean", "default": false },
-        "require_biometric": { "type": "boolean", "default": false },
-        "close_call_after": { "type": "boolean", "default": false },
-        "device_ids": { "type": "array", "items": { "type": "string" } }
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "script",
+            "acknowledge",
+            "hangup",
+            "tel",
+            "url"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "style": {
+          "enum": [
+            "primary",
+            "secondary",
+            "danger"
+          ]
+        },
+        "target": {
+          "type": "string",
+          "description": "Phone number (tel) or URL (url)."
+        },
+        "visible_in": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "ringing",
+              "active"
+            ]
+          },
+          "default": [
+            "active"
+          ]
+        },
+        "require_confirm": {
+          "type": "boolean",
+          "default": false
+        },
+        "require_biometric": {
+          "type": "boolean",
+          "default": false
+        },
+        "close_call_after": {
+          "type": "boolean",
+          "default": false
+        },
+        "device_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sequence": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "kind=script: Home Assistant action sequence (native action editor format). Variables: code, call, trigger_call variables."
+        },
+        "requires_code": {
+          "type": "boolean",
+          "default": false,
+          "description": "The app asks for a code, available to the sequence as {{ code }}."
+        }
       }
     },
     "screen": {
@@ -146,7 +310,10 @@
           "items": {
             "type": "object",
             "properties": {
-              "height": { "type": "number", "description": "Relative height (flex). Omitted: fit content." },
+              "height": {
+                "type": "number",
+                "description": "Relative height (flex). Omitted: fit content."
+              },
               "columns": {
                 "type": "array",
                 "minItems": 1,
@@ -154,36 +321,99 @@
                 "items": {
                   "type": "object",
                   "properties": {
-                    "span": { "type": "number", "default": 1 },
-                    "element": { "$ref": "#/$defs/element" }
+                    "span": {
+                      "type": "number",
+                      "default": 1
+                    },
+                    "element": {
+                      "$ref": "#/$defs/element"
+                    }
                   },
-                  "required": ["element"]
+                  "required": [
+                    "element"
+                  ]
                 }
               }
             },
-            "required": ["columns"]
+            "required": [
+              "columns"
+            ]
           }
         }
       }
     },
     "element": {
       "type": "object",
-      "required": ["type"],
+      "required": [
+        "type"
+      ],
       "properties": {
         "type": {
-          "enum": ["stream", "snapshot", "image", "text", "tts", "entity", "entity_list", "countdown", "spacer", "divider", "button"]
+          "enum": [
+            "stream",
+            "snapshot",
+            "image",
+            "text",
+            "tts",
+            "entity",
+            "entity_list",
+            "countdown",
+            "spacer",
+            "divider",
+            "button"
+          ]
         },
-        "camera_entity": { "type": "string", "description": "stream" },
-        "muted": { "type": "boolean", "description": "stream" },
-        "source": { "type": "string", "description": "Data source id (snapshot, text, tts, entity_list)." },
-        "image_entity": { "type": "string", "description": "image" },
-        "url": { "type": "string", "description": "image" },
-        "text": { "type": "string", "description": "Static text (text, tts) when no source is set." },
-        "style": { "enum": ["title", "body", "warning"], "description": "text" },
-        "entity_id": { "type": "string", "description": "entity" },
-        "entity_ids": { "type": "array", "items": { "type": "string" }, "description": "entity_list" },
-        "seconds": { "type": "number", "description": "countdown" },
-        "action_id": { "type": "string", "description": "button" }
+        "camera_entity": {
+          "type": "string",
+          "description": "stream"
+        },
+        "muted": {
+          "type": "boolean",
+          "description": "stream"
+        },
+        "source": {
+          "type": "string",
+          "description": "Data source id (snapshot, text, tts, entity_list)."
+        },
+        "image_entity": {
+          "type": "string",
+          "description": "image"
+        },
+        "url": {
+          "type": "string",
+          "description": "image"
+        },
+        "text": {
+          "type": "string",
+          "description": "Static text (text, tts) when no source is set."
+        },
+        "style": {
+          "enum": [
+            "title",
+            "body",
+            "warning"
+          ],
+          "description": "text"
+        },
+        "entity_id": {
+          "type": "string",
+          "description": "entity"
+        },
+        "entity_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "entity_list"
+        },
+        "seconds": {
+          "type": "number",
+          "description": "countdown"
+        },
+        "action_id": {
+          "type": "string",
+          "description": "button"
+        }
       }
     }
   }

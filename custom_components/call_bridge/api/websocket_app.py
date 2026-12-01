@@ -82,8 +82,8 @@ def device_command(
 def _app_definition(definition: CallDefinition) -> dict[str, Any]:
     """Return the part of a definition the app needs.
 
-    Triggers, conditions, targets and the service data of the actions stay in
-    Home Assistant: the app only receives what it must render.
+    Triggers, conditions, targets and the action sequences stay in Home
+    Assistant: the app only receives what it must render.
     """
     ring = definition.get("ring", {})
     return {
@@ -111,7 +111,7 @@ def _app_definition(definition: CallDefinition) -> dict[str, Any]:
                 "visible_in": a.get("visible_in", ["active"]),
                 "require_confirm": a.get("require_confirm", False),
                 "require_biometric": a.get("require_biometric", False),
-                "requires_code": bool(a.get("code_field")),
+                "requires_code": a.get("requires_code", False),
                 "close_call_after": a.get("close_call_after", False),
                 # Only for the app-side kinds (tel, url).
                 "target": a.get("target"),

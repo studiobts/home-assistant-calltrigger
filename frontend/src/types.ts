@@ -13,6 +13,14 @@ export interface HomeAssistant {
   user: { id: string; name: string; is_admin: boolean };
   language: string;
   callWS<T>(msg: Record<string, unknown>): Promise<T>;
+  connection: {
+    subscribeMessage<T>(callback: (message: T) => void, msg: Record<string, unknown>): Promise<() => void>;
+  };
+}
+
+/** The panel description Home Assistant passes to the panel element. */
+export interface PanelInfo {
+  config: { version?: string };
 }
 
 export type CallType =
@@ -30,15 +38,10 @@ export type CallType =
 
 export type Priority = "critical" | "high" | "normal";
 
-export type Trigger =
-  | { kind: "state"; entity_id: string; from?: string; to?: string }
-  | { kind: "numeric"; entity_id: string; above?: number; below?: number }
-  | { kind: "pressed"; entity_id: string }
-  | { kind: "event"; event_type: string; event_data?: Record<string, unknown> };
-
-export type Condition =
-  | { kind: "state"; entity_id: string; state: string }
-  | { kind: "time"; after?: string; before?: string };
+/** Home Assistant automation formats, edited with the native editors. */
+export type Trigger = Record<string, unknown>;
+export type Condition = Record<string, unknown>;
+export type ActionStep = Record<string, unknown>;
 
 export interface Targets {
   device_ids: string[];
@@ -58,7 +61,7 @@ export type DataSource =
   | { id: string; kind: "template"; template: string }
   | { id: string; kind: "active_entities"; entity_ids: string[]; state?: string };
 
-export type ActionKind = "service" | "acknowledge" | "hangup" | "tel" | "url";
+export type ActionKind = "script" | "acknowledge" | "hangup" | "tel" | "url";
 
 export interface Action {
   id: string;
@@ -66,9 +69,11 @@ export interface Action {
   label: string;
   icon?: string;
   style?: "primary" | "secondary" | "danger";
-  service?: string;
-  data?: Record<string, unknown>;
-  code_field?: string;
+  /** kind "script": Home Assistant action sequence. */
+  sequence?: ActionStep[];
+  /** The app asks for a code, available to the sequence as {{ code }}. */
+  requires_code?: boolean;
+  /** kind "tel" / "url": phone number or link. */
   target?: string;
   visible_in?: ("ringing" | "active")[];
   require_confirm?: boolean;
@@ -135,7 +140,12 @@ export interface CallDefinition {
   data_sources: DataSource[];
   screens: Record<ScreenName, Screen>;
   actions: Action[];
-  options: { preview_on_lock_screen?: boolean; preview_stream_entity?: string };
+  options: {
+    preview_on_lock_screen?: boolean;
+    preview_stream_entity?: string;
+    /** No triggers: the call is started only by automations (trigger_call). */
+    automation_only?: boolean;
+  };
 }
 
 export interface Device {

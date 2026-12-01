@@ -41,7 +41,8 @@ async def async_register_panel(hass: HomeAssistant) -> None:
         # The version query string makes browsers load the new file after an update.
         module_url=f"{FRONTEND_STATIC_URL}/{PANEL_FILE}?v={integration.version}",
         require_admin=True,
-        config={},
+        # Shown next to the panel title.
+        config={"version": str(integration.version)},
     )
 
 

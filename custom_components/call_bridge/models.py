@@ -17,32 +17,6 @@ from typing import Any, NotRequired, TypedDict
 from homeassistant.core import CALLBACK_TYPE
 
 
-class TriggerConfig(TypedDict):
-    """A simple trigger. ``kind`` is one of: state, numeric, event.
-
-    State triggers may also have a ``from`` key (a reserved word in Python,
-    so it cannot be declared here).
-    """
-
-    kind: str
-    entity_id: NotRequired[str]
-    to: NotRequired[str]
-    above: NotRequired[float]
-    below: NotRequired[float]
-    event_type: NotRequired[str]
-    event_data: NotRequired[dict[str, Any]]
-
-
-class ConditionConfig(TypedDict):
-    """A simple condition. ``kind`` is one of: state, time."""
-
-    kind: str
-    entity_id: NotRequired[str]
-    state: NotRequired[str]
-    after: NotRequired[str]
-    before: NotRequired[str]
-
-
 class TargetsConfig(TypedDict):
     """Devices and users to call. Both empty means every device."""
 
@@ -54,7 +28,8 @@ class ActionConfig(TypedDict):
     """A button of the call screen.
 
     ``kind`` is one of:
-    - ``service``: runs ``service`` with ``data`` in Home Assistant;
+    - ``script``: runs ``sequence``, a Home Assistant action sequence (same
+      format as the actions of an automation);
     - ``acknowledge``: takes the call over and stops ringing elsewhere;
     - ``hangup``: ends the call;
     - ``tel`` / ``url``: handled by the app only, never by the integration.
@@ -63,11 +38,9 @@ class ActionConfig(TypedDict):
     id: str
     kind: str
     label: str
-    service: NotRequired[str]
-    data: NotRequired[dict[str, Any]]
-    # Name of the service data field filled with the code typed in the app
-    # (e.g. "code" for alarm_control_panel.alarm_disarm).
-    code_field: NotRequired[str]
+    sequence: NotRequired[list[dict[str, Any]]]
+    # The app asks for a code (e.g. alarm PIN), available as {{ code }}.
+    requires_code: NotRequired[bool]
     close_call_after: NotRequired[bool]
     device_ids: NotRequired[list[str]]
 
@@ -80,8 +53,9 @@ class CallDefinition(TypedDict):
     enabled: bool
     type: str
     priority: str
-    triggers: list[TriggerConfig]
-    conditions: list[ConditionConfig]
+    # Home Assistant automation formats (native trigger / condition editors).
+    triggers: list[dict[str, Any]]
+    conditions: list[dict[str, Any]]
     targets: TargetsConfig
     ring: dict[str, Any]
     data_sources: list[dict[str, Any]]

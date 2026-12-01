@@ -24,12 +24,14 @@ from typing import Any
 from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.script import Script
 from homeassistant.util import dt as dt_util
 
 from . import data_sources
 from .const import (
     DEFAULT_COOLDOWN,
     DEFAULT_RING_TIMEOUT,
+    DOMAIN,
     EVENT_ACTION_EXECUTED,
     EVENT_CALL_ANSWERED,
     EVENT_CALL_DECLINED,
@@ -45,6 +47,7 @@ from .devices import DeviceManager
 from .models import ActionConfig, Call, CallDefinition, CallState, Device
 from .relay import RelayClient
 from .store import CallBridgeStore
+from .validation import async_validate_sequence
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -81,6 +84,7 @@ class CallManager:
         self._last_start: dict[str, float] = {}
         self._listeners: dict[str, list[CallListener]] = {}
         self._unsub_cleanups: list[Callable[[], None]] = []
+        self._scripts: dict[tuple[str, str], tuple[list[Any], Script]] = {}
 
     # Queries ---------------------------------------------------------------
 
@@ -239,8 +243,8 @@ class CallManager:
             raise CallError("Action not allowed on this device")
 
         kind = action["kind"]
-        if kind == "service":
-            await self._run_service(action, device, code)
+        if kind == "script":
+            await self._run_script(call, action, device, code)
         elif kind == "acknowledge":
             if call.state == CallState.RINGING:
                 await self.async_answer(call, device)
@@ -251,20 +255,30 @@ class CallManager:
         if kind == "hangup" or action.get("close_call_after", False):
             await self.async_hangup(call, device)
 
-    async def _run_service(
-        self, action: ActionConfig, device: Device, code: str | None
+    async def _run_script(
+        self, call: Call, action: ActionConfig, device: Device, code: str | None
     ) -> None:
-        domain, service = action["service"].split(".", 1)
-        data = dict(action.get("data", {}))
-        if action.get("code_field") and code:
-            data[action["code_field"]] = code
-        # The service runs as the user owning the device, so Home Assistant
-        # applies that user's permissions.
-        await self._hass.services.async_call(
-            domain,
-            service,
-            data,
-            blocking=True,
+        """Run the action sequence of a button.
+
+        Variables available to its templates: ``code`` (typed in the app),
+        ``call`` (the call, including its collected data) and the variables
+        passed to ``call_bridge.trigger_call``.
+        """
+        key = (call.definition_id, action["id"])
+        sequence = action.get("sequence", [])
+        cached = self._scripts.get(key)
+        # Scripts are kept: Home Assistant tracks every Script instance.
+        if cached is None or cached[0] != sequence:
+            validated = await async_validate_sequence(self._hass, sequence)
+            cached = (
+                sequence,
+                Script(self._hass, validated, f"{DOMAIN} {action['label']}", DOMAIN),
+            )
+            self._scripts[key] = cached
+        # The sequence runs as the user owning the device, so Home Assistant
+        # applies that user's permissions to the entities it controls.
+        await cached[1].async_run(
+            {**call.variables, "code": code, "call": call.as_dict()},
             context=Context(user_id=device.user_id),
         )
 

@@ -64,62 +64,6 @@ export const sharedStyles = css`
     margin: 0;
   }
 
-  /* Form fields --------------------------------------------------------- */
-
-  label.field {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 120px;
-    font-size: 12px;
-    color: var(--secondary-text-color);
-  }
-
-  input,
-  select,
-  textarea {
-    box-sizing: border-box;
-    width: 100%;
-    padding: 8px 10px;
-    border: 1px solid var(--divider-color, #ccc);
-    border-radius: 6px;
-    background: var(--input-fill-color, var(--secondary-background-color, #fafafa));
-    color: var(--primary-text-color);
-    font: inherit;
-    font-size: 14px;
-  }
-
-  textarea {
-    min-height: 72px;
-    font-family: var(--ha-font-family-code, monospace);
-  }
-
-  input:focus,
-  select:focus,
-  textarea:focus {
-    outline: 2px solid var(--primary-color);
-    outline-offset: -1px;
-  }
-
-  label.check {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    cursor: pointer;
-  }
-
-  label.check input {
-    width: auto;
-  }
-
-  select.add {
-    width: auto;
-    align-self: flex-start;
-    border-style: dashed;
-    color: var(--primary-color);
-    cursor: pointer;
-  }
-
   /* Buttons ------------------------------------------------------------- */
 
   button {
@@ -197,6 +141,12 @@ export const sharedStyles = css`
   .badge.warn {
     background: var(--warning-color, #ffa600);
     color: #000;
+  }
+
+  .summary-row {
+    display: grid;
+    grid-template-columns: 120px 1fr;
+    gap: 12px;
   }
 
   pre {

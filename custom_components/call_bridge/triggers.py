@@ -1,103 +1,47 @@
-"""Simple triggers and conditions configured from the panel.
+"""Triggers and conditions of the call definitions.
 
-Supported trigger kinds:
-- ``state``: an entity changes state, optionally ``from`` / ``to`` a value;
-- ``numeric``: a numeric state enters the range set by ``above`` / ``below``;
-- ``pressed``: an ``event`` or ``button`` entity is pressed (its state, a
-  timestamp, changes);
-- ``event``: an event of ``event_type`` is fired, optionally with
-  ``event_data`` matching a subset of its data.
-
-Supported condition kinds (all must be true):
-- ``state``: an entity is in ``state``;
-- ``time``: the local time is between ``after`` and ``before`` ("HH:MM",
-  ranges across midnight are allowed).
-
-Anything more complex is done with an automation calling the
-``call_bridge.trigger_call`` service.
+They use the Home Assistant automation formats (edited in the panel with the
+native trigger and condition editors) and run through the Home Assistant
+trigger and condition helpers, exactly like an automation would.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import time
+import logging
 from typing import Any
 
-from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import (
-    CALLBACK_TYPE,
-    Event,
-    EventStateChangedData,
-    HomeAssistant,
-    State,
-    callback,
-)
-from homeassistant.helpers.event import async_track_state_change_event
-from homeassistant.util import dt as dt_util
+import voluptuous as vol
 
-from .models import CallDefinition, ConditionConfig, TriggerConfig
+from homeassistant.core import CALLBACK_TYPE, Context, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import condition, config_validation as cv, trigger
 
-INVALID_STATES = (STATE_UNAVAILABLE, STATE_UNKNOWN)
+from .const import DOMAIN
+from .models import CallDefinition
+
+_LOGGER = logging.getLogger(__name__)
 
 # Called with the definition id and a description of what fired.
 FireCallback = Callable[[str, dict[str, Any]], None]
 
 
-def _is_valid(state: State | None) -> bool:
-    return state is not None and state.state not in INVALID_STATES
-
-
-def _in_range(state: State | None, trigger: TriggerConfig) -> bool:
-    try:
-        value = float(state.state)  # type: ignore[union-attr]
-    except (AttributeError, ValueError):
-        return False
-    above, below = trigger.get("above"), trigger.get("below")
-    return (above is None or value > above) and (below is None or value < below)
-
-
-def _state_matches(trigger: TriggerConfig, event: Event[EventStateChangedData]) -> bool:
-    """Return True if a state change matches a trigger."""
-    old, new = event.data["old_state"], event.data["new_state"]
-    kind = trigger["kind"]
-
-    if kind == "pressed":
-        return _is_valid(new) and (old is None or old.state != new.state)  # type: ignore[union-attr]
-
-    if kind == "numeric":
-        return _in_range(new, trigger) and not _in_range(old, trigger)
-
-    # kind == "state": ignore attribute-only updates.
-    if old is None or new is None or old.state == new.state:
-        return False
-    to_state, from_state = trigger.get("to"), trigger.get("from")
-    # Without explicit values, transitions from/to unavailable are noise.
-    if to_state is None and new.state in INVALID_STATES:
-        return False
-    if from_state is None and old.state in INVALID_STATES:
-        return False
-    return (to_state is None or new.state == to_state) and (
-        from_state is None or old.state == from_state
+async def async_validate_triggers(
+    hass: HomeAssistant, triggers: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Validate triggers as the automation editor produces them."""
+    return await trigger.async_validate_trigger_config(
+        hass, cv.TRIGGER_SCHEMA(triggers)
     )
 
 
-def conditions_met(hass: HomeAssistant, conditions: list[ConditionConfig]) -> bool:
-    """Return True if every condition is satisfied."""
-    for condition in conditions:
-        if condition["kind"] == "state":
-            state = hass.states.get(condition["entity_id"])
-            if state is None or state.state != condition["state"]:
-                return False
-        elif condition["kind"] == "time":
-            now = dt_util.now().time()
-            after = time.fromisoformat(condition.get("after", "00:00"))
-            before = time.fromisoformat(condition.get("before", "23:59:59"))
-            inside = (
-                after <= now < before if after <= before else not before <= now < after
-            )
-            if not inside:
-                return False
-    return True
+async def async_validate_conditions(
+    hass: HomeAssistant, conditions: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Validate conditions as the automation editor produces them."""
+    return await condition.async_validate_conditions_config(
+        hass, cv.CONDITIONS_SCHEMA(conditions)
+    )
 
 
 class TriggerManager:
@@ -109,15 +53,14 @@ class TriggerManager:
         self._on_fire = on_fire
         self._unsubs: list[CALLBACK_TYPE] = []
 
-    @callback
-    def async_update(self, definitions: list[CallDefinition]) -> None:
+    async def async_update(self, definitions: list[CallDefinition]) -> None:
         """Replace all listeners with the ones of ``definitions``."""
         self.async_stop()
         for definition in definitions:
-            if not definition.get("enabled", True):
+            if not (definition.get("enabled", True) and definition.get("triggers")):
                 continue
-            for trigger in definition.get("triggers", []):
-                self._unsubs.append(self._listen(definition, trigger))
+            if unsub := await self._async_listen(definition):
+                self._unsubs.append(unsub)
 
     @callback
     def async_stop(self) -> None:
@@ -125,33 +68,47 @@ class TriggerManager:
         while self._unsubs:
             self._unsubs.pop()()
 
-    @callback
-    def _listen(
-        self, definition: CallDefinition, trigger: TriggerConfig
-    ) -> CALLBACK_TYPE:
+    async def _async_listen(self, definition: CallDefinition) -> CALLBACK_TYPE | None:
         definition_id = definition["id"]
-        conditions = definition.get("conditions", [])
+        name = f"{DOMAIN} {definition_id}"
+        try:
+            triggers = await async_validate_triggers(self._hass, definition["triggers"])
+            conditions = await async_validate_conditions(
+                self._hass, definition.get("conditions", [])
+            )
+            check = await condition.async_conditions_from_config(
+                self._hass, conditions, _LOGGER, name
+            )
+        except (vol.Invalid, HomeAssistantError) as err:
+            # Saved definitions are validated: this only happens when an
+            # integration used by a trigger has been removed.
+            _LOGGER.error(
+                "Call %s: invalid triggers or conditions: %s", definition_id, err
+            )
+            return None
 
         @callback
-        def fire(source: dict[str, Any]) -> None:
-            if conditions_met(self._hass, conditions):
-                self._on_fire(definition_id, source)
+        def on_trigger(
+            run_variables: dict[str, Any], context: Context | None = None
+        ) -> None:
+            if check(run_variables):
+                fired = run_variables.get("trigger", {})
+                self._on_fire(
+                    definition_id,
+                    {
+                        "trigger": fired.get("platform"),
+                        "description": fired.get("description"),
+                    },
+                )
 
-        if trigger["kind"] == "event":
-            expected = trigger.get("event_data", {})
-
-            @callback
-            def on_event(event: Event) -> None:
-                if all(event.data.get(k) == v for k, v in expected.items()):
-                    fire({"trigger": "event", "event_type": event.event_type})
-
-            return self._hass.bus.async_listen(trigger["event_type"], on_event)
-
-        @callback
-        def on_state(event: Event[EventStateChangedData]) -> None:
-            if _state_matches(trigger, event):
-                fire({"trigger": trigger["kind"], "entity_id": event.data["entity_id"]})
-
-        return async_track_state_change_event(
-            self._hass, trigger["entity_id"], on_state
+        # Disabled triggers are skipped by the helper itself.
+        return await trigger.async_initialize_triggers(
+            self._hass,
+            triggers,
+            on_trigger,
+            DOMAIN,
+            name,
+            lambda level, msg, **kwargs: _LOGGER.log(
+                level, "%s: %s", name, msg, **kwargs
+            ),
         )

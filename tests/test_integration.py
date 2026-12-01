@@ -92,6 +92,7 @@ async def test_full_call_flow(
     assert await async_setup_component(
         hass, "input_boolean", {"input_boolean": {"door": {}}}
     )
+    assert await async_setup_component(hass, "input_text", {"input_text": {"code": {}}})
     admin = await hass_ws_client(hass)
     other = await hass_ws_client(hass, hass_read_only_access_token)
 
@@ -116,7 +117,8 @@ async def test_full_call_flow(
     response = await _cmd(admin, type=f"{DOMAIN}/get_config", device_id=DEVICE_A)
     definition = response["result"]["definitions"][0]
     assert "triggers" not in definition
-    assert "service" not in definition["actions"][0]
+    assert "sequence" not in definition["actions"][0]
+    assert definition["actions"][1]["requires_code"] is True
 
     # Debounced config push.
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=5))
@@ -165,6 +167,18 @@ async def test_full_call_flow(
         action_id="nope",
     )
     assert response["error"]["code"] == "call_error"
+
+    # The code typed in the app reaches the sequence as {{ code }}.
+    response = await _cmd(
+        admin,
+        type=f"{DOMAIN}/run_action",
+        device_id=DEVICE_A,
+        call_id=call_id,
+        action_id="disarm",
+        code="1234",
+    )
+    assert response["success"]
+    assert hass.states.get("input_text.code").state == "1234"
 
     response = await _cmd(
         admin,
@@ -309,3 +323,52 @@ async def test_device_without_push(
     # The phone can still load the configuration and the call.
     response = await _cmd(admin, type=f"{DOMAIN}/get_config", device_id=DEVICE_A)
     assert response["result"]["definitions"][0]["id"] == "front_door"
+
+
+async def test_invalid_definition_refused(
+    hass: HomeAssistant, setup_integration, hass_ws_client
+) -> None:
+    """Definitions Home Assistant cannot run are not saved."""
+    admin = await hass_ws_client(hass)
+    for key, broken in (
+        ("triggers", [{"trigger": "not_a_platform"}]),
+        ("conditions", [{"condition": "state"}]),
+        (
+            "actions",
+            [{"id": "x", "kind": "script", "label": "X", "sequence": [{"action": 1}]}],
+        ),
+    ):
+        definition = copy.deepcopy(DOORBELL) | {key: broken}
+        response = await _cmd(
+            admin, type=f"{DOMAIN}/definitions/save", definition=definition
+        )
+        assert response["error"]["code"] == "invalid_definition", key
+    response = await _cmd(admin, type=f"{DOMAIN}/definitions/list")
+    assert response["result"] == []
+
+
+async def test_conditions_block_the_trigger(
+    hass: HomeAssistant, setup_integration, pushes, hass_ws_client
+) -> None:
+    """A trigger starts the call only when the conditions hold."""
+    admin = await hass_ws_client(hass)
+    await _register(admin, DEVICE_A, new_key())
+    definition = copy.deepcopy(DOORBELL) | {
+        "conditions": [
+            {"condition": "state", "entity_id": "input_boolean.armed", "state": "on"}
+        ]
+    }
+    await _cmd(admin, type=f"{DOMAIN}/definitions/save", definition=definition)
+    await hass.async_block_till_done()
+
+    hass.states.async_set("input_boolean.armed", "off")
+    hass.states.async_set("binary_sensor.doorbell", "off")
+    hass.states.async_set("binary_sensor.doorbell", "on")
+    await hass.async_block_till_done()
+    assert [p for p in pushes if p["kind"] == "incoming_call"] == []
+
+    hass.states.async_set("input_boolean.armed", "on")
+    hass.states.async_set("binary_sensor.doorbell", "off")
+    hass.states.async_set("binary_sensor.doorbell", "on")
+    await hass.async_block_till_done()
+    assert len([p for p in pushes if p["kind"] == "incoming_call"]) == 1

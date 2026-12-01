@@ -1,148 +1,45 @@
-// Triggers, conditions and the service call snippet.
+// Step 2: triggers and conditions, with the native automation editors.
 
-import { html, type TemplateResult } from "lit";
-import {
-  addMenu,
-  entityField,
-  iconButton,
-  numberField,
-  textArea,
-  textField,
-} from "../../components/fields";
+import { html } from "lit";
+import { form, selector } from "../../components/form";
 import type { Condition, Trigger } from "../../types";
-import { removeAt, replaceAt } from "../../utils";
 import { SectionBase } from "../section-base";
 
-const TRIGGER_KINDS = [
-  ["state", "Entity changes state"],
-  ["numeric", "Numeric value in range"],
-  ["pressed", "Event / button entity pressed"],
-  ["event", "Home Assistant event"],
-] as const;
-
-const CONDITION_KINDS = [
-  ["state", "Entity is in a state"],
-  ["time", "Time window"],
-] as const;
-
-const NEW_TRIGGER: Record<Trigger["kind"], Trigger> = {
-  state: { kind: "state", entity_id: "" },
-  numeric: { kind: "numeric", entity_id: "" },
-  pressed: { kind: "pressed", entity_id: "" },
-  event: { kind: "event", event_type: "" },
-};
-
-const NEW_CONDITION: Record<Condition["kind"], Condition> = {
-  state: { kind: "state", entity_id: "", state: "" },
-  time: { kind: "time", after: "22:00", before: "07:00" },
-};
-
-/** Optional text value: empty means "not set". */
-const opt = (value: string): string | undefined => value || undefined;
-
 export class CbActivationSection extends SectionBase {
-  private _setTrigger(index: number, trigger: Trigger): void {
-    this.patch({ triggers: replaceAt(this.definition.triggers, index, trigger) });
-  }
-
-  private _setCondition(index: number, condition: Condition): void {
-    this.patch({ conditions: replaceAt(this.definition.conditions, index, condition) });
-  }
-
-  private _triggerFields(t: Trigger, set: (t: Trigger) => void): TemplateResult {
-    switch (t.kind) {
-      case "state":
-        return html`<div class="row">
-          ${entityField(this.hass, "Entity", t.entity_id, [], (entity_id) => set({ ...t, entity_id }))}
-          ${textField("From (optional)", t.from, (v) => set({ ...t, from: opt(v) }), { placeholder: "any" })}
-          ${textField("To (optional)", t.to, (v) => set({ ...t, to: opt(v) }), { placeholder: "any" })}
-        </div>`;
-      case "numeric":
-        return html`<div class="row">
-          ${entityField(this.hass, "Entity", t.entity_id, [], (entity_id) => set({ ...t, entity_id }))}
-          ${numberField("Above", t.above, (above) => set({ ...t, above }))}
-          ${numberField("Below", t.below, (below) => set({ ...t, below }))}
-        </div>`;
-      case "pressed":
-        return html`<div class="row">
-          ${entityField(this.hass, "Entity", t.entity_id, ["event", "button", "input_button"], (entity_id) =>
-            set({ ...t, entity_id }),
-          )}
-        </div>`;
-      case "event":
-        return html`<div class="row">
-          ${textField("Event type", t.event_type, (event_type) => set({ ...t, event_type }))}
-          ${textArea("Event data to match (JSON, optional)", t.event_data ? JSON.stringify(t.event_data) : "", (raw) => {
-            try {
-              set({ ...t, event_data: raw.trim() ? JSON.parse(raw) : undefined });
-            } catch {
-              alert("Invalid JSON");
-            }
-          })}
-        </div>`;
-    }
-  }
-
-  private _conditionFields(c: Condition, set: (c: Condition) => void): TemplateResult {
-    if (c.kind === "state") {
-      return html`<div class="row">
-        ${entityField(this.hass, "Entity", c.entity_id, [], (entity_id) => set({ ...c, entity_id }))}
-        ${textField("State", c.state, (state) => set({ ...c, state }))}
-      </div>`;
-    }
-    return html`<div class="row">
-      <label class="field">
-        After
-        <input type="time" .value=${c.after ?? ""} @change=${(e: Event) => set({ ...c, after: (e.target as HTMLInputElement).value })} />
-      </label>
-      <label class="field">
-        Before
-        <input type="time" .value=${c.before ?? ""} @change=${(e: Event) => set({ ...c, before: (e.target as HTMLInputElement).value })} />
-      </label>
-    </div>`;
-  }
-
   protected override render() {
     const d = this.definition;
+    const automationOnly = d.options.automation_only ?? false;
     return html`
       <div class="stack">
-        <h3>Triggers</h3>
-        <p class="hint">The call starts when any trigger fires and every condition is true.</p>
-        ${d.triggers.map(
-          (t, i) => html`
-            <div class="item">
-              <div class="item-head">
-                <span class="badge">${TRIGGER_KINDS.find(([k]) => k === t.kind)?.[1]}</span>
-                ${iconButton("mdi:delete", "Remove", () => this.patch({ triggers: removeAt(d.triggers, i) }))}
-              </div>
-              ${this._triggerFields(t, (next) => this._setTrigger(i, next))}
-            </div>
-          `,
-        )}
-        ${addMenu("Add trigger", TRIGGER_KINDS, (kind) =>
-          this.patch({ triggers: [...d.triggers, { ...NEW_TRIGGER[kind] }] }),
+        ${form(
+          this.hass,
+          [{ name: "automation_only", selector: { boolean: {} } }],
+          { automation_only: automationOnly },
+          { automation_only: "Start this call only from automations" },
+          (v) => this.patch({ options: { ...d.options, automation_only: v.automation_only ?? false } }),
+          { automation_only: "No triggers here: an automation calls call_bridge.trigger_call when needed." },
         )}
 
-        <h3>Conditions</h3>
-        ${d.conditions.map(
-          (c, i) => html`
-            <div class="item">
-              <div class="item-head">
-                <span class="badge">${CONDITION_KINDS.find(([k]) => k === c.kind)?.[1]}</span>
-                ${iconButton("mdi:delete", "Remove", () => this.patch({ conditions: removeAt(d.conditions, i) }))}
-              </div>
-              ${this._conditionFields(c, (next) => this._setCondition(i, next))}
-            </div>
-          `,
-        )}
-        ${addMenu("Add condition", CONDITION_KINDS, (kind) =>
-          this.patch({ conditions: [...d.conditions, { ...NEW_CONDITION[kind] }] }),
-        )}
+        ${automationOnly
+          ? ""
+          : html`
+              <h3>Triggers</h3>
+              <p class="hint">The call starts when any trigger fires and all the conditions are true.</p>
+              ${selector<Trigger[]>(this.hass, { trigger: {} }, d.triggers, (triggers) =>
+                this.patch({ triggers: triggers ?? [] }),
+              )}
+
+              <h3>Conditions</h3>
+              <p class="hint">Optional. Checked only for the triggers above.</p>
+              ${selector<Condition[]>(this.hass, { condition: {} }, d.conditions, (conditions) =>
+                this.patch({ conditions: conditions ?? [] }),
+              )}
+            `}
 
         <h3>From an automation</h3>
         <p class="hint">
-          For complex cases, start the call from an automation. Panel conditions do not apply
-          then: the automation decides.
+          The call can always be started from an automation or a script too; the conditions above
+          do not apply then.
         </p>
         <pre>action: call_bridge.trigger_call
 data:

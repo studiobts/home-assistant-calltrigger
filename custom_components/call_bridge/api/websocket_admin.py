@@ -12,6 +12,7 @@ import homeassistant.helpers.config_validation as cv
 
 from ..const import DOMAIN, PROTOCOL_VERSION
 from ..runtime import CallBridgeData, get_runtime
+from ..validation import InvalidDefinition, async_validate_definition
 
 
 def _runtime(
@@ -66,14 +67,20 @@ def ws_definitions_list(
     }
 )
 @websocket_api.require_admin
-@callback
-def ws_definitions_save(
+@websocket_api.async_response
+async def ws_definitions_save(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Create or replace a call definition."""
-    if data := _runtime(hass, connection, msg):
-        data.store.async_set_definition(msg["definition"])
-        connection.send_result(msg["id"], msg["definition"])
+    """Create or replace a call definition, if Home Assistant can run it."""
+    if (data := _runtime(hass, connection, msg)) is None:
+        return
+    try:
+        await async_validate_definition(hass, msg["definition"])
+    except InvalidDefinition as err:
+        connection.send_error(msg["id"], "invalid_definition", str(err))
+        return
+    data.store.async_set_definition(msg["definition"])
+    connection.send_result(msg["id"], msg["definition"])
 
 
 @websocket_api.websocket_command(

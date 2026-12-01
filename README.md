@@ -22,7 +22,7 @@ configured from the panel.
 ## How it works
 
 ```
-trigger (state / numeric / pressed / event)   or   call_bridge.trigger_call
+Home Assistant triggers + conditions   or   call_bridge.trigger_call
         │
         ▼
   call manager ──► collects data (snapshots, templates, active entities)
@@ -40,6 +40,8 @@ trigger (state / numeric / pressed / event)   or   call_bridge.trigger_call
 - Home Assistant only makes outbound requests to the relay: nothing is exposed.
 - The app can only run the actions declared in the call definition, as the
   Home Assistant user that paired the device.
+- Triggers, conditions and button actions use the Home Assistant automation
+  formats and editors, and run through the Home Assistant helpers.
 
 ## Services
 
@@ -77,7 +79,8 @@ custom_components/call_bridge/
 ├── const.py
 ├── models.py            # definitions (dicts), devices and calls
 ├── store.py             # persistent storage (.storage/call_bridge)
-├── triggers.py          # simple triggers and conditions
+├── triggers.py          # triggers and conditions (Home Assistant helpers)
+├── validation.py        # checks a definition before saving it
 ├── data_sources.py      # data collected when a call starts
 ├── call_manager.py      # call lifecycle, timeout, escalation, actions
 ├── devices.py           # paired phones, targets, config sync
@@ -100,18 +103,35 @@ schema/
 
 ## Panel
 
-The panel has three tabs:
+The panel (admins only, version shown next to the title) has three tabs:
 
 - **Calls**: create a call from a type (doorbell, intrusion, gas, ...), edit,
-  duplicate, enable/disable, delete, or send a test call to a device;
+  duplicate, enable/disable, delete, or ring a device with a test call;
 - **Devices**: paired phones, with rename, revoke and delete;
 - **History**: calls since the last restart.
 
-The call editor is split in sections: General, Activation (triggers,
-conditions and the service call snippet), Recipients & ring (targets,
-timeout, cooldown, broadcast, escalation), Data, Actions and Screens. Screens
-are edited as rows and columns; the drag & drop builder will edit the same
-structure.
+A new call is created with a wizard; each step must be valid before the next
+one opens:
+
+1. **Call**: name, id, type, priority, stream preview options;
+2. **Activation**: triggers and conditions with the native automation
+   editors, or "only from automations";
+3. **Recipients & ring**: devices / users, timeout, cooldown, broadcast,
+   escalation;
+4. **Data**: snapshots, templates (checked by Home Assistant), active
+   entities;
+5. **Actions**: buttons; "Run Home Assistant actions" uses the native action
+   editor (the typed code is `{{ code }}`);
+6. **Screens**: rows and columns of elements for the ringing and the active
+   call screens;
+7. **Summary**, then save.
+
+An existing call opens on the same steps, all available; saving checks them
+all and opens the first one with problems. Home Assistant validates triggers,
+conditions and actions again when saving.
+
+Forms use the Home Assistant form elements (`ha-form`, `ha-selector`).
+Tested with Home Assistant 2026.2 and 2026.11.
 
 ## Development
 

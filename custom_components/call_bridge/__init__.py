@@ -13,6 +13,7 @@ from __future__ import annotations
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 import homeassistant.helpers.config_validation as cv
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 
 from .api.http import CallImageView
@@ -62,11 +63,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: CallBridgeConfigEntry) -
     entry.runtime_data = CallBridgeData(store, relay, devices, calls, triggers)
 
     @callback
+    def update_triggers(_hass: HomeAssistant | None = None) -> None:
+        entry.async_create_task(
+            hass,
+            triggers.async_update(list(store.definitions.values())),
+            f"{DOMAIN} triggers",
+        )
+
+    @callback
     def on_config_changed() -> None:
-        triggers.async_update(list(store.definitions.values()))
+        update_triggers()
         devices.async_schedule_config_push()
 
-    triggers.async_update(list(store.definitions.values()))
+    # Like automations, start listening once Home Assistant has started: the
+    # integrations providing the triggers are then set up.
+    entry.async_on_unload(async_at_started(hass, update_triggers))
     entry.async_on_unload(store.async_add_listener(on_config_changed))
     entry.async_on_unload(triggers.async_stop)
     entry.async_on_unload(calls.async_shutdown)

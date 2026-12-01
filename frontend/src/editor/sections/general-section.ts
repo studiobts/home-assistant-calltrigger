@@ -1,58 +1,73 @@
-// Name, id, type, priority and general options.
+// Step 1: name, id, type, priority and general options.
 
 import { html } from "lit";
-import { checkField, entityField, selectField, textField } from "../../components/fields";
+import { form, options, type FormData } from "../../components/form";
 import { CALL_TYPES, PRIORITIES } from "../../presets";
 import type { CallType } from "../../types";
 import { slugify } from "../../utils";
 import { SectionBase } from "../section-base";
 
-const TYPE_OPTIONS = (Object.keys(CALL_TYPES) as CallType[]).map(
-  (type) => [type, CALL_TYPES[type].label] as const,
+const TYPE_OPTIONS = options(
+  (Object.keys(CALL_TYPES) as CallType[]).map((type) => [type, CALL_TYPES[type].label] as const),
 );
 
+const LABELS = {
+  name: "Name",
+  id: "Id",
+  type: "Type",
+  priority: "Priority",
+  enabled: "Enabled",
+  preview_on_lock_screen: "Show the stream preview on the lock screen",
+  preview_stream_entity: "Low resolution camera for the preview (optional)",
+};
+
+const HELPERS = {
+  id: "Used by call_bridge.trigger_call; it cannot be changed after saving.",
+  preview_on_lock_screen:
+    "On Android the stream can start before the answer, muted. iOS shows it only after the answer.",
+};
+
 export class CbGeneralSection extends SectionBase {
+  private _onChange(value: FormData): void {
+    const d = this.definition;
+    const name = value.name ?? "";
+    // While the call is new the id follows the name, unless it was edited.
+    const idFollowsName = this.isNew && d.id === slugify(d.name) && value.id === d.id;
+    this.patch({
+      name,
+      id: idFollowsName ? slugify(name) : (value.id ?? ""),
+      type: value.type,
+      priority: value.priority,
+      enabled: value.enabled ?? false,
+      options: {
+        ...d.options,
+        preview_on_lock_screen: value.preview_on_lock_screen ?? false,
+        preview_stream_entity: value.preview_stream_entity || undefined,
+      },
+    });
+  }
+
   protected override render() {
     const d = this.definition;
-    return html`
-      <div class="stack">
-        <div class="row">
-          ${textField("Name", d.name, (name) =>
-            // While the call is new, the id follows the name.
-            this.patch(this.isNew ? { name, id: slugify(name) } : { name }),
-          )}
-          ${textField("Id", d.id, (id) => this.patch({ id }), { disabled: !this.isNew })}
-        </div>
-        <p class="hint">
-          The id is used by <code>call_bridge.trigger_call</code> and cannot be changed after
-          saving.
-        </p>
-        <div class="row">
-          ${selectField("Type", d.type, TYPE_OPTIONS, (type) => this.patch({ type }))}
-          ${selectField("Priority", d.priority, PRIORITIES, (priority) => this.patch({ priority }))}
-        </div>
-        ${checkField("Enabled", d.enabled, (enabled) => this.patch({ enabled }))}
-
-        <h3>Stream preview while ringing</h3>
-        <p class="hint">
-          On Android the stream can start before the answer, muted. iOS shows it only after the
-          answer.
-        </p>
-        ${checkField("Show the preview on the lock screen", d.options.preview_on_lock_screen, (value) =>
-          this.patch({ options: { ...d.options, preview_on_lock_screen: value } }),
-        )}
-        <div class="row">
-          ${entityField(
-            this.hass,
-            "Low resolution camera for the preview (optional)",
-            d.options.preview_stream_entity,
-            ["camera"],
-            (value) =>
-              this.patch({ options: { ...d.options, preview_stream_entity: value || undefined } }),
-          )}
-        </div>
-      </div>
-    `;
+    const schema = [
+      { name: "name", required: true, selector: { text: {} } },
+      { name: "id", required: true, disabled: !this.isNew, selector: { text: {} } },
+      { name: "type", required: true, selector: { select: { mode: "dropdown", options: TYPE_OPTIONS } } },
+      { name: "priority", required: true, selector: { select: { mode: "dropdown", options: options(PRIORITIES) } } },
+      { name: "enabled", selector: { boolean: {} } },
+      { name: "preview_on_lock_screen", selector: { boolean: {} } },
+      { name: "preview_stream_entity", selector: { entity: { filter: { domain: "camera" } } } },
+    ];
+    const data = {
+      name: d.name,
+      id: d.id,
+      type: d.type,
+      priority: d.priority,
+      enabled: d.enabled,
+      preview_on_lock_screen: d.options.preview_on_lock_screen ?? true,
+      preview_stream_entity: d.options.preview_stream_entity,
+    };
+    return html`${form(this.hass, schema, data, LABELS, (v) => this._onChange(v), HELPERS)}`;
   }
 }
 

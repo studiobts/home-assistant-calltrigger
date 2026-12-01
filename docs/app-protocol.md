@@ -29,8 +29,10 @@ until an admin deletes it from the panel.
 | `get_config` | `device_id` | `protocol_version`, `config_version`, `device` (`id`, `name`, `plan`, `capabilities`), `definitions[]` |
 
 Definitions are reduced to what the app renders: triggers, conditions,
-targets and service data are never sent. Actions expose `requires_code`
-when the app must ask for a code (e.g. alarm PIN).
+targets and action sequences are never sent. Actions expose `requires_code`
+when the app must ask for a code (e.g. alarm PIN). Action kinds: `script`,
+`acknowledge`, `hangup` (run by Home Assistant through `run_action`), `tel`
+and `url` (handled by the app).
 
 ## Push messages
 
@@ -65,7 +67,7 @@ fetched with the user's bearer token).
 
 Error codes: `unauthorized` (unknown, foreign or revoked device),
 `call_error` (call not found, wrong state, unknown or app-side action),
-`action_failed` (the Home Assistant service failed or was not permitted).
+`action_failed` (the action sequence failed or was not permitted).
 
 Streams use the standard Home Assistant camera APIs (WebRTC, HLS) and live
 entity states use `subscribe_entities`.

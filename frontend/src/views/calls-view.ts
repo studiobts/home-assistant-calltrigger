@@ -3,6 +3,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { api } from "../api";
 import { iconButton } from "../components/fields";
+import { form } from "../components/form";
 import { CALL_TYPES } from "../presets";
 import { newDefinition } from "../presets";
 import { sharedStyles } from "../styles";
@@ -16,12 +17,17 @@ export class CbCallsView extends LitElement {
     definitions: { attribute: false },
     devices: { attribute: false },
     _picking: { state: true },
+    _testing: { state: true },
+    _testDevice: { state: true },
   };
 
   declare hass: HomeAssistant;
   declare definitions: CallDefinition[];
   declare devices: Device[];
   declare _picking: boolean;
+  /** Definition whose test call form is open. */
+  declare _testing: string | undefined;
+  declare _testDevice: string | undefined;
 
   constructor() {
     super();
@@ -73,9 +79,37 @@ export class CbCallsView extends LitElement {
   private async _test(definition: CallDefinition, deviceId: string): Promise<void> {
     try {
       await api.testCall(this.hass, deviceId, definition.id);
+      this._testing = undefined;
     } catch (err) {
       showError(err);
     }
+  }
+
+  /** Inline form: choose the device that receives the test call. */
+  private _renderTest(definition: CallDefinition, devices: Device[]) {
+    return html`
+      <div class="test">
+        ${form(
+          this.hass,
+          [
+            {
+              name: "device_id",
+              required: true,
+              selector: { select: { mode: "dropdown", options: devices.map((d) => ({ value: d.id, label: d.name })) } },
+            },
+          ],
+          { device_id: this._testDevice },
+          { device_id: "Ring this device" },
+          (v) => (this._testDevice = v.device_id),
+        )}
+        <div class="row">
+          <button @click=${() => (this._testing = undefined)}>Cancel</button>
+          <button class="primary" ?disabled=${!this._testDevice} @click=${() => this._test(definition, this._testDevice!)}>
+            <ha-icon icon="mdi:phone-ring"></ha-icon>Ring
+          </button>
+        </div>
+      </div>
+    `;
   }
 
   protected override render() {
@@ -127,19 +161,10 @@ export class CbCallsView extends LitElement {
                     ${definition.priority}
                   </span>
                   ${activeDevices.length
-                    ? html`
-                        <select
-                          title="Test call"
-                          @change=${(e: Event) => {
-                            const select = e.target as HTMLSelectElement;
-                            if (select.value) void this._test(definition, select.value);
-                            select.value = "";
-                          }}
-                        >
-                          <option value="">Test on…</option>
-                          ${activeDevices.map((d) => html`<option value=${d.id}>${d.name}</option>`)}
-                        </select>
-                      `
+                    ? iconButton("mdi:phone-outgoing", "Test call", () => {
+                        this._testing = this._testing === definition.id ? undefined : definition.id;
+                        this._testDevice = activeDevices[0].id;
+                      })
                     : nothing}
                   ${iconButton(
                     definition.enabled ? "mdi:toggle-switch" : "mdi:toggle-switch-off-outline",
@@ -150,6 +175,7 @@ export class CbCallsView extends LitElement {
                   ${iconButton("mdi:content-copy", "Duplicate", () => this._duplicate(definition))}
                   ${iconButton("mdi:delete", "Delete", () => void this._delete(definition))}
                   </div>
+                  ${this._testing === definition.id ? this._renderTest(definition, activeDevices) : nothing}
                 </div>
               `,
             )}
@@ -204,8 +230,11 @@ export class CbCallsView extends LitElement {
         font-weight: 500;
       }
 
-      .call select {
-        width: auto;
+      .test {
+        flex-basis: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
       }
     `,
   ];
