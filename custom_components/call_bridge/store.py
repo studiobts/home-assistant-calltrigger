@@ -7,12 +7,13 @@ not in the config entry.
 from __future__ import annotations
 
 from collections.abc import Callable
+import copy
 from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 
-from .const import STORAGE_KEY, STORAGE_VERSION
+from .const import DEFAULT_SETTINGS, STORAGE_KEY, STORAGE_VERSION
 from .models import CallDefinition, Device
 
 SAVE_DELAY = 1
@@ -28,6 +29,7 @@ class CallBridgeStore:
         )
         self.definitions: dict[str, CallDefinition] = {}
         self.devices: dict[str, Device] = {}
+        self.settings: dict[str, Any] = copy.deepcopy(DEFAULT_SETTINGS)
         # Incremented on every change of the definitions, so the app knows
         # when its cached screens are outdated.
         self.config_version = 0
@@ -39,6 +41,7 @@ class CallBridgeStore:
         self.definitions = {d["id"]: d for d in data.get("definitions", [])}
         self.devices = {d["id"]: Device(**d) for d in data.get("devices", [])}
         self.config_version = data.get("config_version", 0)
+        self.settings = data.get("settings", self.settings)
 
     @callback
     def _schedule_save(self) -> None:
@@ -48,6 +51,7 @@ class CallBridgeStore:
     def _data_to_save(self) -> dict[str, Any]:
         return {
             "config_version": self.config_version,
+            "settings": self.settings,
             "definitions": list(self.definitions.values()),
             "devices": [device.as_dict() for device in self.devices.values()],
         }
@@ -77,6 +81,14 @@ class CallBridgeStore:
     def async_delete_definition(self, definition_id: str) -> None:
         """Delete a call definition."""
         self.definitions.pop(definition_id, None)
+        self._definitions_changed()
+
+    # Settings --------------------------------------------------------------
+
+    @callback
+    def async_set_settings(self, settings: dict[str, Any]) -> None:
+        """Replace the settings; phones receive them with their config."""
+        self.settings = settings
         self._definitions_changed()
 
     # Devices ---------------------------------------------------------------

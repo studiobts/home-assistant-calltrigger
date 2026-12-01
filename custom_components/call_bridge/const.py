@@ -34,6 +34,18 @@ FRONTEND_STATIC_URL: Final = "/call_bridge_static"
 # Authenticated view serving call snapshots.
 IMAGE_URL: Final = f"/api/{DOMAIN}/image/{{call_id}}/{{source_id}}"
 
+# Settings of the whole installation, sent to every phone with its config.
+# Empty buffer values: the player defaults. WebRTC port: the one of the go2rtc
+# built into Home Assistant (TCP).
+DEFAULT_WEBRTC_PORT: Final = 18555
+DEFAULT_SETTINGS: Final = {
+    "stream": {
+        "hls_buffer_ms": None,
+        "hls_live_offset_ms": None,
+        "webrtc_port": {"enabled": False, "host": "", "port": DEFAULT_WEBRTC_PORT},
+    }
+}
+
 # Call lifecycle.
 DEFAULT_RING_TIMEOUT: Final = 30
 DEFAULT_COOLDOWN: Final = 10

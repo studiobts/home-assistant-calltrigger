@@ -20,6 +20,16 @@ export interface HomeAssistant {
   };
 }
 
+/** Settings of the whole installation, sent to the phones with their config. */
+export interface Settings {
+  stream: {
+    /** Null: the player default. */
+    hls_buffer_ms: number | null;
+    hls_live_offset_ms: number | null;
+    webrtc_port: { enabled: boolean; host: string; port: number };
+  };
+}
+
 /** The panel description Home Assistant passes to the panel element. */
 export interface PanelInfo {
   config: { version?: string };

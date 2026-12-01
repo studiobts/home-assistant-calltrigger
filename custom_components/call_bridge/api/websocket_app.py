@@ -203,6 +203,7 @@ async def ws_get_config(
             "definitions": [
                 _app_definition(d) for d in data.devices.definitions_for(device)
             ],
+            "settings": data.store.settings,
         },
     )
 

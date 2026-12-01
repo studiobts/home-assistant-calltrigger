@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/studiobts/home-assistant-call-bridge/schema/call-definition.schema.json",
   "title": "Call Bridge call definition",
-  "description": "Protocol version 1, integration 0.4.1. Shared contract between the integration panel and the mobile app.",
+  "description": "Protocol version 1, integration 0.5.0. Shared contract between the integration panel and the mobile app.",
   "type": "object",
   "required": [
     "id",

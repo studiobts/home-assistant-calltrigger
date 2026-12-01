@@ -6,6 +6,7 @@ import type {
   Device,
   HaUser,
   HomeAssistant,
+  Settings,
 } from "./types";
 
 const P = "call_bridge";
@@ -46,6 +47,11 @@ export const api = {
       device_id: deviceId,
       definition_id: definitionId,
     }),
+
+  getSettings: (hass: HomeAssistant) => hass.callWS<Settings>({ type: `${P}/settings/get` }),
+
+  saveSettings: (hass: HomeAssistant, settings: Settings) =>
+    hass.callWS<Settings>({ type: `${P}/settings/save`, settings }),
 
   history: (hass: HomeAssistant) =>
     hass.callWS<CallRecord[]>({ type: `${P}/history` }),

@@ -27,7 +27,7 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.script import Script
 from homeassistant.util import dt as dt_util
 
-from . import data_sources
+from . import data_sources, streams
 from .const import (
     DEFAULT_COOLDOWN,
     DEFAULT_RING_TIMEOUT,
@@ -152,6 +152,7 @@ class CallManager:
         )
         self._definitions[call.id] = definition
         self._add_to_history(call)
+        self._prepare_streams(call, definition)
 
         await data_sources.async_collect(
             self._hass, call, definition.get("data_sources", [])
@@ -160,6 +161,21 @@ class CallManager:
         self._fire(EVENT_CALL_STARTED, call, extra={"source": source or {}})
         await self._push_incoming(call, targets)
         return call
+
+    @callback
+    def _prepare_streams(self, call: Call, definition: CallDefinition) -> None:
+        """Start the camera streams now, so they are ready when the phone asks."""
+        ring = definition.get("ring", {})
+        ringing = ring.get("timeout", DEFAULT_RING_TIMEOUT)
+        if escalation := ring.get("escalation"):
+            ringing += escalation.get(
+                "timeout", ring.get("timeout", DEFAULT_RING_TIMEOUT)
+            )
+        for entity_id in streams.cameras_for(definition, call.overrides):
+            self._hass.async_create_background_task(
+                streams.async_prepare(self._hass, entity_id, ringing),
+                f"{DOMAIN} stream {entity_id}",
+            )
 
     async def _push_incoming(self, call: Call, devices: list[Device]) -> None:
         definition = self._definitions[call.id]

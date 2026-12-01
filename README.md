@@ -103,12 +103,15 @@ schema/
 
 ## Panel
 
-The panel (admins only, version shown next to the title) has three tabs:
+The panel (admins only, version shown next to the title) has four tabs:
 
 - **Calls**: create a call from a type (doorbell, intrusion, gas, ...), edit,
   duplicate, enable/disable, delete, or ring a device with a test call;
 - **Devices**: paired phones, with rename, revoke and delete;
-- **History**: calls since the last restart.
+- **History**: calls since the last restart;
+- **Settings**: valid for every phone, which receives them with its
+  configuration and shows them read-only: HLS buffer and distance from live,
+  optional WebRTC away from home through an open port (see below).
 
 A new call is created with a wizard; each step must be valid before the next
 one opens:
@@ -132,7 +135,44 @@ all and opens the first one with problems. Home Assistant validates triggers,
 conditions and actions again when saving.
 
 Forms use the Home Assistant form elements (`ha-form`, `ha-selector`).
-Tested with Home Assistant 2026.2 and 2026.11.
+Tested with Home Assistant 2026.2, 2026.8 and 2026.11.
+
+## Cameras
+
+The app shows a camera as the Home Assistant frontend does: WebRTC and HLS
+start together, HLS is shown first and WebRTC replaces it once it has video.
+At home WebRTC starts in under a second. Away from home WebRTC usually cannot
+connect (mobile carriers put phones behind a shared NAT, and Home Assistant
+has no relay server), so the video comes through HLS, with a few seconds of
+delay.
+
+When a call starts, the integration starts the HLS stream of every camera
+the call may show (preview, stream elements, stream backgrounds), in parallel
+with the notification, and keeps it for the whole ringing: by the time the
+phone asks for it, it is ready.
+
+Tips, to weigh against their costs:
+
+- **Preload stream** (camera entity settings): the stream is always running,
+  so it starts at once even outside calls. Costs a permanent connection to the
+  camera and some CPU on Home Assistant.
+- **Keyframe interval** (camera settings, also "I-frame" or "GOP"): Home
+  Assistant can start a stream only on a keyframe; 1-2 seconds makes the start
+  faster than the 4-10 seconds of many cameras, at a slightly higher bitrate.
+- **Bitrate of the sub-stream**: on mobile networks a lower bitrate buffers
+  less; too low and the picture is poor. Use a sub-stream sized for a phone
+  screen rather than the main stream.
+- **HLS buffer** (panel settings): video collected before playing. Empty is
+  the player default (2500 ms); lower starts sooner but may stutter on mobile
+  networks. It does not affect WebRTC.
+- **WebRTC away from home through an open port** (panel settings, off by
+  default): forward a TCP port of the router to port 18555 of Home Assistant
+  (the go2rtc built into Home Assistant) and set the external port, which may
+  differ with a destination NAT. Phones away from home then get WebRTC, with
+  the lowest delay. It exposes the WebRTC server of Home Assistant to the
+  internet: the video is encrypted and a session starts only through an
+  authenticated Home Assistant connection, but opening ports is a choice many
+  installations avoid. Without it, away from home the video uses HLS.
 
 ## Development
 

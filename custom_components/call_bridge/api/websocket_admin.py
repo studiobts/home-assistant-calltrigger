@@ -201,6 +201,56 @@ async def ws_devices_test_call(
     connection.send_result(msg["id"], call.as_dict() if call else None)
 
 
+# Settings -----------------------------------------------------------------
+
+_BUFFER_MS = vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=0, max=60000)))
+
+SETTINGS_SCHEMA = vol.Schema(
+    {
+        vol.Required("stream"): {
+            vol.Required("hls_buffer_ms"): _BUFFER_MS,
+            vol.Required("hls_live_offset_ms"): _BUFFER_MS,
+            vol.Required("webrtc_port"): {
+                vol.Required("enabled"): bool,
+                # Empty: the address the phone uses to reach Home Assistant.
+                vol.Required("host"): vol.All(str, vol.Length(max=253)),
+                vol.Required("port"): vol.All(
+                    vol.Coerce(int), vol.Range(min=1, max=65535)
+                ),
+            },
+        }
+    }
+)
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/settings/get"})
+@websocket_api.require_admin
+@callback
+def ws_settings_get(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Return the settings of the installation."""
+    if data := _runtime(hass, connection, msg):
+        connection.send_result(msg["id"], data.store.settings)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/settings/save",
+        vol.Required("settings"): SETTINGS_SCHEMA,
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_settings_save(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Replace the settings of the installation."""
+    if data := _runtime(hass, connection, msg):
+        data.store.async_set_settings(msg["settings"])
+        connection.send_result(msg["id"], data.store.settings)
+
+
 # History ------------------------------------------------------------------
 
 
@@ -226,4 +276,6 @@ ADMIN_COMMANDS = (
     ws_devices_delete,
     ws_devices_test_call,
     ws_history,
+    ws_settings_get,
+    ws_settings_save,
 )

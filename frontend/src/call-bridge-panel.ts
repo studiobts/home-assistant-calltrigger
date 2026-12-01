@@ -11,8 +11,9 @@ import type { CallDefinition, Device, HaUser, HomeAssistant, PanelInfo } from ".
 import "./views/calls-view";
 import "./views/devices-view";
 import "./views/history-view";
+import "./views/settings-view";
 
-type Tab = "calls" | "devices" | "history";
+type Tab = "calls" | "devices" | "history" | "settings";
 
 applyHomeAssistantFixes();
 
@@ -20,6 +21,7 @@ const TABS: readonly (readonly [Tab, string, string])[] = [
   ["calls", "Calls", "mdi:phone-ring"],
   ["devices", "Devices", "mdi:cellphone"],
   ["history", "History", "mdi:history"],
+  ["settings", "Settings", "mdi:cog"],
 ];
 
 export class CallBridgePanel extends LitElement {
@@ -158,6 +160,8 @@ export class CallBridgePanel extends LitElement {
           .definitions=${this._definitions}
           .devices=${this._devices}
         ></cb-history-view>`;
+      case "settings":
+        return html`<cb-settings-view .hass=${this.hass}></cb-settings-view>`;
     }
   }
 
