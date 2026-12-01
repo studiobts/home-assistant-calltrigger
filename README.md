@@ -123,7 +123,8 @@ one opens:
 5. **Actions**: buttons; "Run Home Assistant actions" uses the native action
    editor (the typed code is `{{ code }}`);
 6. **Screens**: rows and columns of elements for the ringing and the active
-   call screens;
+   call screens, and an optional full-screen background (live stream,
+   snapshot or image) like a video call;
 7. **Summary**, then save.
 
 An existing call opens on the same steps, all available; saving checks them

@@ -5,7 +5,7 @@ import { css, html, type TemplateResult } from "lit";
 import { form, options, type FieldSchema, type FormData } from "../../components/form";
 import { iconButton } from "../../components/fields";
 import { sharedStyles } from "../../styles";
-import type { Column, DataSource, ElementType, Row, ScreenElement, ScreenName } from "../../types";
+import type { Background, Column, DataSource, ElementType, Row, Screen, ScreenElement, ScreenName } from "../../types";
 import { moveAt, removeAt, replaceAt } from "../../utils";
 import { SectionBase } from "../section-base";
 
@@ -34,8 +34,16 @@ export const SCREENS: readonly (readonly [ScreenName, string, string])[] = [
   ["active", "Active call", "Shown after the answer."],
 ];
 
+const BACKGROUNDS = options([
+  ["none", "None"],
+  ["stream", "Live stream (Pro)"],
+  ["snapshot", "Snapshot"],
+  ["image", "Image"],
+]);
+
 const LABELS = {
   type: "Element",
+  background: "Background",
   camera_entity: "Camera",
   muted: "Muted",
   source: "Data source",
@@ -52,6 +60,8 @@ const LABELS = {
 };
 
 const HELPERS = {
+  background:
+    "Shown full screen behind the rows, whole, with a blurred copy filling the free space. In landscape the background takes the whole screen.",
   text: "Used when no data source is chosen.",
   height: "Share of the free space. Empty: fit the content.",
   span: "Share of the row width.",
@@ -67,12 +77,51 @@ export class CbScreensSection extends SectionBase {
     this._screen = "ringing";
   }
 
+  private get _current(): Screen {
+    return this.definition.screens[this._screen] ?? { rows: [] };
+  }
+
   private get _rows(): Row[] {
-    return this.definition.screens[this._screen]?.rows ?? [];
+    return this._current.rows;
+  }
+
+  private _setScreen(screen: Screen): void {
+    this.patch({ screens: { ...this.definition.screens, [this._screen]: screen } });
   }
 
   private _setRows(rows: Row[]): void {
-    this.patch({ screens: { ...this.definition.screens, [this._screen]: { rows } } });
+    this._setScreen({ ...this._current, rows });
+  }
+
+  private _onBackground(v: FormData): void {
+    const { background: type, ...fields } = v;
+    const { background: _previous, ...screen } = this._current;
+    if (type === "none") {
+      this._setScreen(screen);
+      return;
+    }
+    // A new type starts from an empty background.
+    const next: Background = type !== _previous?.type ? { type } : ({ ...fields, type } as Background);
+    this._setScreen({ ...screen, background: next });
+  }
+
+  private _renderBackground(): TemplateResult {
+    const background = this._current.background;
+    const fields = background
+      ? this._elementSchema({ type: background.type }, 1).filter((f) => f.name !== "type")
+      : [];
+    return html`
+      <div class="item">
+        ${form(
+          this.hass,
+          [{ name: "background", required: true, selector: { select: { mode: "dropdown", options: BACKGROUNDS } } }, ...fields],
+          { ...background, background: background?.type ?? "none" },
+          LABELS,
+          (v) => this._onBackground(v),
+          HELPERS,
+        )}
+      </div>
+    `;
   }
 
   private _setRow(index: number, row: Row): void {
@@ -179,6 +228,7 @@ export class CbScreensSection extends SectionBase {
           )}
         </div>
         <p class="hint">${info[2]} Rows are stacked from top to bottom; each row has 1 to 4 columns.</p>
+        ${this._renderBackground()}
 
         ${rows.map(
           (row, r) => html`

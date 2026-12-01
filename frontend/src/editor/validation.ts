@@ -3,7 +3,7 @@
 // Triggers, conditions, actions and templates are checked by Home Assistant
 // itself, so its own error messages are shown.
 
-import type { CallDefinition, HomeAssistant, ScreenElement } from "../types";
+import type { Background, CallDefinition, HomeAssistant, ScreenElement } from "../types";
 
 export type StepId = "general" | "activation" | "recipients" | "data" | "actions" | "screens" | "summary";
 
@@ -120,7 +120,7 @@ const actions = async (hass: HomeAssistant, d: CallDefinition): Promise<Problems
 };
 
 /** Problem of one screen element, or null if it is complete. */
-const elementProblem = (element: ScreenElement, d: CallDefinition): string | null => {
+const elementProblem = (element: ScreenElement | Background, d: CallDefinition): string | null => {
   const source = (kind: string) => d.data_sources.find((s) => s.id === element.source && s.kind === kind);
   switch (element.type) {
     case "stream":
@@ -148,6 +148,9 @@ const elementProblem = (element: ScreenElement, d: CallDefinition): string | nul
 const screens = (d: CallDefinition): Problems => {
   const problems: Problems = [];
   for (const [screen, label] of [["ringing", "Ringing"], ["active", "Active call"]] as const) {
+    const background = d.screens[screen]?.background;
+    const backgroundProblem = background ? elementProblem(background, d) : null;
+    if (backgroundProblem) problems.push(`${label}, background: ${backgroundProblem}.`);
     (d.screens[screen]?.rows ?? []).forEach((row, r) =>
       row.columns.forEach((column, c) => {
         const problem = elementProblem(column.element, d);

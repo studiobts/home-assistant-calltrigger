@@ -121,8 +121,19 @@ export interface Row {
   columns: Column[];
 }
 
+/** Full-screen media behind a screen (fields as the element of the same type). */
+export interface Background {
+  type: "stream" | "snapshot" | "image";
+  camera_entity?: string;
+  muted?: boolean;
+  source?: string;
+  image_entity?: string;
+  url?: string;
+}
+
 export interface Screen {
   rows: Row[];
+  background?: Background;
 }
 
 export type ScreenName = "ringing" | "active";
