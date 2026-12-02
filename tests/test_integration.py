@@ -115,6 +115,7 @@ async def test_full_call_flow(
 
     # The app receives only what it needs to render.
     response = await _cmd(admin, type=f"{DOMAIN}/get_config", device_id=DEVICE_A)
+    assert response["result"]["home_name"] == hass.config.location_name
     definition = response["result"]["definitions"][0]
     assert "triggers" not in definition
     assert "sequence" not in definition["actions"][0]

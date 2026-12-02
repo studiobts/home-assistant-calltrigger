@@ -213,6 +213,8 @@ async def ws_get_config(
         {
             "protocol_version": PROTOCOL_VERSION,
             "config_version": data.store.config_version,
+            # Shown by the app, which can be paired with several homes.
+            "home_name": hass.config.location_name,
             "device": {
                 "id": device.id,
                 "name": device.name,

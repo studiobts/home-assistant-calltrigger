@@ -32,7 +32,7 @@ until an admin deletes it from the panel.
 
 | Command | Fields | Result |
 |---|---|---|
-| `get_config` | `device_id` | `protocol_version`, `config_version`, `device` (`id`, `name`, `plan`, `capabilities`), `definitions[]`, `settings` (since 0.5.0: `stream.hls_buffer_ms`, `stream.hls_live_offset_ms`, null for the player default; `stream.webrtc_port` `{enabled, host, port}`) |
+| `get_config` | `device_id` | `protocol_version`, `config_version`, `home_name` (the Home Assistant location name, since 0.6.0), `device` (`id`, `name`, `plan`, `capabilities`), `definitions[]`, `settings` (since 0.5.0: `stream.hls_buffer_ms`, `stream.hls_live_offset_ms`, null for the player default; `stream.webrtc_port` `{enabled, host, port}`) |
 
 Definitions are reduced to what the app renders: triggers, conditions,
 targets and action sequences are never sent. Screens (since 0.6.0) are
