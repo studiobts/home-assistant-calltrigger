@@ -56,7 +56,6 @@ DOORBELL = {
     "id": "front_door",
     "name": "Front door",
     "enabled": True,
-    "type": "doorbell",
     "priority": "high",
     "triggers": [
         {"trigger": "state", "entity_id": "binary_sensor.doorbell", "to": "on"}
@@ -67,7 +66,27 @@ DOORBELL = {
     "data_sources": [
         {"id": "title", "kind": "template", "template": "Ring {{ who | default('') }}"}
     ],
-    "screens": {"ringing": {"rows": []}, "active": {"rows": []}},
+    "screens": {
+        "ringing": {
+            "portrait": {
+                "zones": {"top": [{"columns": [{"type": "text", "source": "title"}]}]}
+            }
+        },
+        "active": {
+            "portrait": {
+                "zones": {
+                    "bottom": [
+                        {
+                            "columns": [
+                                {"type": "button", "action_id": "open"},
+                                None,
+                            ]
+                        }
+                    ]
+                }
+            }
+        },
+    },
     "actions": [
         {
             "id": "open",

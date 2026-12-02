@@ -14,9 +14,9 @@ from .conftest import DOORBELL
 from .test_integration import _cmd
 
 
-def _stream_column(camera: str | None) -> dict:
+def _stream_row(camera: str | None) -> dict:
     element = {"type": "stream"} | ({"camera_entity": camera} if camera else {})
-    return {"columns": [{"element": element}]}
+    return {"columns": [element]}
 
 
 def _definition() -> dict:
@@ -24,15 +24,19 @@ def _definition() -> dict:
     definition["options"] = {"preview_stream_entity": "camera.preview"}
     definition["screens"] = {
         "ringing": {
-            "rows": [
-                _stream_column("camera.door"),
-                {"columns": [{"element": {"type": "text"}}]},
-            ],
-            "background": {"type": "stream", "camera_entity": "camera.yard"},
+            "portrait": {
+                "zones": {"top": [_stream_row("camera.door"), {"columns": [None]}]},
+            },
+            "landscape": {
+                "background": {"type": "stream", "camera_entity": "camera.yard"},
+                "zones": {"middle": [{"columns": [{"type": "text", "text": "Hi"}]}]},
+            },
         },
         "active": {
-            "rows": [_stream_column("camera.door")],
-            "background": {"type": "snapshot"},
+            "portrait": {
+                "background": {"type": "snapshot", "source": "title"},
+                "zones": {"bottom": [_stream_row("camera.door")]},
+            },
         },
     }
     return definition

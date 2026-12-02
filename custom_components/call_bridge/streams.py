@@ -21,6 +21,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
 from .models import CallDefinition
+from .screens import iter_elements
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -32,20 +33,12 @@ def cameras_for(definition: CallDefinition, overrides: dict[str, Any]) -> set[st
     cameras: set[str] = set()
     if preview := definition.get("options", {}).get("preview_stream_entity"):
         cameras.add(preview)
-    for screen in definition.get("screens", {}).values():
-        elements = [
-            column["element"]
-            for row in screen.get("rows", [])
-            for column in row.get("columns", [])
-        ]
-        if background := screen.get("background"):
-            elements.append(background)
-        for element in elements:
-            if element.get("type") != "stream":
-                continue
-            # The call override replaces the configured camera (as in the app).
-            if camera := overrides.get("camera_entity") or element.get("camera_entity"):
-                cameras.add(camera)
+    for element in iter_elements(definition.get("screens", {})):
+        if element["type"] != "stream":
+            continue
+        # The call override replaces the configured camera (as in the app).
+        if camera := overrides.get("camera_entity") or element.get("camera_entity"):
+            cameras.add(camera)
     return cameras
 
 

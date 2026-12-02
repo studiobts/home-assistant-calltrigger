@@ -30,6 +30,8 @@ class CallBridgeStore:
         self.definitions: dict[str, CallDefinition] = {}
         self.devices: dict[str, Device] = {}
         self.settings: dict[str, Any] = copy.deepcopy(DEFAULT_SETTINGS)
+        # Phone models starred in the designer (catalog ids), for every admin.
+        self.favorites: list[str] = []
         # Incremented on every change of the definitions, so the app knows
         # when its cached screens are outdated.
         self.config_version = 0
@@ -42,6 +44,7 @@ class CallBridgeStore:
         self.devices = {d["id"]: Device(**d) for d in data.get("devices", [])}
         self.config_version = data.get("config_version", 0)
         self.settings = data.get("settings", self.settings)
+        self.favorites = data.get("favorites", [])
 
     @callback
     def _schedule_save(self) -> None:
@@ -52,6 +55,7 @@ class CallBridgeStore:
         return {
             "config_version": self.config_version,
             "settings": self.settings,
+            "favorites": self.favorites,
             "definitions": list(self.definitions.values()),
             "devices": [device.as_dict() for device in self.devices.values()],
         }
@@ -90,6 +94,12 @@ class CallBridgeStore:
         """Replace the settings; phones receive them with their config."""
         self.settings = settings
         self._definitions_changed()
+
+    @callback
+    def async_set_favorites(self, favorites: list[str]) -> None:
+        """Replace the designer favourites (they do not concern the phones)."""
+        self.favorites = favorites
+        self._schedule_save()
 
     # Devices ---------------------------------------------------------------
 

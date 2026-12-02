@@ -25,7 +25,7 @@ class TargetsConfig(TypedDict):
 
 
 class ActionConfig(TypedDict):
-    """A button of the call screen.
+    """What a button of the call screen does (its look is in the button element).
 
     ``kind`` is one of:
     - ``script``: runs ``sequence``, a Home Assistant action sequence (same
@@ -51,7 +51,6 @@ class CallDefinition(TypedDict):
     id: str
     name: str
     enabled: bool
-    type: str
     priority: str
     # Home Assistant automation formats (native trigger / condition editors).
     triggers: list[dict[str, Any]]
@@ -81,6 +80,9 @@ class Device:
     license: str | None = None
     plan: str = "unverified"
     capabilities: dict[str, Any] = field(default_factory=dict)
+    # Manufacturer, model and screen metrics reported by the app, used by the
+    # designer to preview the phone (see app-protocol.md).
+    hardware: dict[str, Any] | None = None
     revoked: bool = False
     registered_at: str = ""
     last_seen: str = ""

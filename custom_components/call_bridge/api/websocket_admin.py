@@ -251,6 +251,41 @@ def ws_settings_save(
         connection.send_result(msg["id"], data.store.settings)
 
 
+# Designer -----------------------------------------------------------------
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/designer/favorites/get"}
+)
+@websocket_api.require_admin
+@callback
+def ws_favorites_get(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Return the phone models starred in the designer."""
+    if data := _runtime(hass, connection, msg):
+        connection.send_result(msg["id"], data.store.favorites)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/designer/favorites/save",
+        vol.Required("favorites"): vol.All(
+            [vol.All(str, vol.Length(max=64))], vol.Length(max=50)
+        ),
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_favorites_save(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Replace the phone models starred in the designer."""
+    if data := _runtime(hass, connection, msg):
+        data.store.async_set_favorites(msg["favorites"])
+        connection.send_result(msg["id"], data.store.favorites)
+
+
 # History ------------------------------------------------------------------
 
 
@@ -278,4 +313,6 @@ ADMIN_COMMANDS = (
     ws_history,
     ws_settings_get,
     ws_settings_save,
+    ws_favorites_get,
+    ws_favorites_save,
 )

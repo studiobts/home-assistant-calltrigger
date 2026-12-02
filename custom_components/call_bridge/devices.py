@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.debounce import Debouncer
@@ -57,6 +58,7 @@ class DeviceManager:
         relay_token: str,
         encryption_key: str,
         license_token: str | None,
+        hardware: dict[str, Any] | None,
     ) -> Device:
         """Create or update a device on behalf of ``user_id``.
 
@@ -78,6 +80,7 @@ class DeviceManager:
             license=license_token,
             plan=verified.plan,
             capabilities=verified.capabilities,
+            hardware=hardware,
             registered_at=previous.registered_at if previous else now,
             last_seen=now,
         )

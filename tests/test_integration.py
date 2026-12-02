@@ -247,9 +247,9 @@ async def test_snapshot_view_access(
     await _register(admin, DEVICE_A, new_key())
     definition = copy.deepcopy(DOORBELL)
     definition["targets"] = {"device_ids": [DEVICE_A], "user_ids": []}
-    definition["data_sources"] = [
+    definition["data_sources"].append(
         {"id": "snap", "kind": "snapshot", "entity_id": camera_id}
-    ]
+    )
     await _cmd(admin, type=f"{DOMAIN}/definitions/save", definition=definition)
 
     image = Image(content_type="image/jpeg", content=b"jpeg")

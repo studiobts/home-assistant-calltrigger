@@ -20,22 +20,6 @@
       "type": "boolean",
       "default": true
     },
-    "type": {
-      "enum": [
-        "doorbell",
-        "intrusion",
-        "person",
-        "fire",
-        "gas",
-        "flood",
-        "sos",
-        "gate",
-        "fault",
-        "delivery",
-        "custom"
-      ],
-      "default": "custom"
-    },
     "priority": {
       "enum": [
         "critical",
@@ -104,6 +88,10 @@
     },
     "screens": {
       "type": "object",
+      "required": [
+        "ringing",
+        "active"
+      ],
       "properties": {
         "ringing": {
           "$ref": "#/$defs/screen"
@@ -243,16 +231,6 @@
         "label": {
           "type": "string"
         },
-        "icon": {
-          "type": "string"
-        },
-        "style": {
-          "enum": [
-            "primary",
-            "secondary",
-            "danger"
-          ]
-        },
         "target": {
           "type": "string",
           "description": "Phone number (tel) or URL (url)."
@@ -303,73 +281,24 @@
     },
     "screen": {
       "type": "object",
-      "description": "Vertical list of rows; each row has 1-4 columns holding one element.",
+      "description": "Portrait layout and optional landscape layout (null: the app arranges the portrait layout next to the controls).",
+      "required": [
+        "portrait"
+      ],
       "properties": {
-        "rows": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "height": {
-                "type": "number",
-                "description": "Relative height (flex). Omitted: fit content."
-              },
-              "columns": {
-                "type": "array",
-                "minItems": 1,
-                "maxItems": 4,
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "span": {
-                      "type": "number",
-                      "default": 1
-                    },
-                    "element": {
-                      "$ref": "#/$defs/element"
-                    }
-                  },
-                  "required": [
-                    "element"
-                  ]
-                }
-              }
-            },
-            "required": [
-              "columns"
-            ]
-          }
+        "portrait": {
+          "$ref": "#/$defs/layout"
         },
-        "background": {
-          "type": "object",
-          "description": "Full-screen media behind the rows, shown whole over a blurred copy of itself. Fields as the element of the same type. Live stream: capability backgrounds.stream.",
-          "required": [
-            "type"
-          ],
-          "properties": {
-            "type": {
-              "enum": [
-                "stream",
-                "snapshot",
-                "image"
-              ]
+        "landscape": {
+          "oneOf": [
+            {
+              "type": "null"
             },
-            "camera_entity": {
-              "type": "string"
-            },
-            "muted": {
-              "type": "boolean"
-            },
-            "source": {
-              "type": "string"
-            },
-            "image_entity": {
-              "type": "string"
-            },
-            "url": {
-              "type": "string"
+            {
+              "$ref": "#/$defs/layout"
             }
-          }
+          ],
+          "default": null
         }
       }
     },
@@ -394,6 +323,17 @@
             "button"
           ]
         },
+        "id": {
+          "type": "string",
+          "description": "Set by the designer."
+        },
+        "span": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3,
+          "default": 1,
+          "description": "Width share in the row."
+        },
         "camera_entity": {
           "type": "string",
           "description": "stream"
@@ -402,9 +342,22 @@
           "type": "boolean",
           "description": "stream"
         },
+        "fit": {
+          "enum": [
+            "contain",
+            "cover"
+          ],
+          "description": "stream"
+        },
+        "radius": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 48,
+          "description": "stream, snapshot, image"
+        },
         "source": {
           "type": "string",
-          "description": "Data source id (snapshot, text, tts, entity_list)."
+          "description": "Data source id: snapshot (required), text, tts, entity_list."
         },
         "image_entity": {
           "type": "string",
@@ -416,18 +369,53 @@
         },
         "text": {
           "type": "string",
-          "description": "Static text (text, tts) when no source is set."
+          "description": "text, tts: fixed text, exclusive with source."
         },
-        "style": {
+        "align": {
           "enum": [
-            "title",
-            "body",
-            "warning"
+            "left",
+            "center",
+            "right"
+          ],
+          "description": "text, countdown"
+        },
+        "size": {
+          "enum": [
+            "s",
+            "m",
+            "l",
+            "xl"
+          ],
+          "description": "text, countdown"
+        },
+        "weight": {
+          "enum": [
+            400,
+            500,
+            700
           ],
           "description": "text"
         },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "text, countdown, divider, button"
+        },
+        "text_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "button"
+        },
+        "icon": {
+          "type": "string",
+          "description": "button: mdi icon"
+        },
         "entity_id": {
           "type": "string",
+          "description": "entity"
+        },
+        "show_icon": {
+          "type": "boolean",
           "description": "entity"
         },
         "entity_ids": {
@@ -435,15 +423,150 @@
           "items": {
             "type": "string"
           },
-          "description": "entity_list"
+          "description": "entity_list, exclusive with source"
         },
         "seconds": {
-          "type": "number",
+          "type": "integer",
           "description": "countdown"
+        },
+        "opacity": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "divider"
+        },
+        "thickness": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8,
+          "description": "divider"
         },
         "action_id": {
           "type": "string",
-          "description": "button"
+          "description": "button (required)"
+        }
+      }
+    },
+    "layout": {
+      "type": "object",
+      "required": [
+        "zones"
+      ],
+      "properties": {
+        "background": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/background"
+            }
+          ]
+        },
+        "zones": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "top: under the call name; middle: centred in the free space; bottom: above the answer buttons.",
+          "properties": {
+            "top": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/row"
+              },
+              "default": []
+            },
+            "middle": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/row"
+              },
+              "default": []
+            },
+            "bottom": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/row"
+              },
+              "default": []
+            }
+          }
+        }
+      }
+    },
+    "row": {
+      "type": "object",
+      "required": [
+        "columns"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "valign": {
+          "enum": [
+            "top",
+            "center",
+            "bottom"
+          ],
+          "default": "center"
+        },
+        "columns": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "description": "null: empty column.",
+          "items": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/element"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "background": {
+      "type": "object",
+      "description": "Full-screen media behind the layout, shown whole over a blurred copy of itself. Live stream: capability backgrounds.stream.",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "snapshot",
+            "stream",
+            "image"
+          ]
+        },
+        "camera_entity": {
+          "type": "string",
+          "description": "stream"
+        },
+        "muted": {
+          "type": "boolean",
+          "description": "stream"
+        },
+        "source": {
+          "type": "string",
+          "description": "snapshot: data source id"
+        },
+        "image_entity": {
+          "type": "string",
+          "description": "image"
+        },
+        "url": {
+          "type": "string",
+          "description": "image"
+        },
+        "dim": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 80,
+          "description": "Darkening in percent."
         }
       }
     }

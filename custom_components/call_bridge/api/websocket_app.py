@@ -79,6 +79,26 @@ def device_command(
     return wrapper
 
 
+_LABEL = vol.All(str, vol.Length(max=64))
+_DP = vol.All(vol.Coerce(int), vol.Range(min=0, max=10000))
+HARDWARE_SCHEMA = vol.Schema(
+    {
+        vol.Required("manufacturer"): _LABEL,
+        vol.Required("model"): _LABEL,
+        vol.Required("screen"): {
+            vol.Required("width_dp"): _DP,
+            vol.Required("height_dp"): _DP,
+            vol.Required("density"): vol.All(
+                vol.Coerce(float), vol.Range(min=0.5, max=8)
+            ),
+            vol.Required("insets"): {
+                vol.Required(side): _DP for side in ("top", "bottom", "left", "right")
+            },
+        },
+    }
+)
+
+
 def _app_definition(definition: CallDefinition) -> dict[str, Any]:
     """Return the part of a definition the app needs.
 
@@ -89,7 +109,6 @@ def _app_definition(definition: CallDefinition) -> dict[str, Any]:
     return {
         "id": definition["id"],
         "name": definition["name"],
-        "type": definition.get("type", "custom"),
         "priority": definition.get("priority", "normal"),
         "ring": {
             "timeout": ring.get("timeout"),
@@ -106,8 +125,6 @@ def _app_definition(definition: CallDefinition) -> dict[str, Any]:
                 "id": a["id"],
                 "kind": a["kind"],
                 "label": a.get("label", ""),
-                "icon": a.get("icon"),
-                "style": a.get("style"),
                 "visible_in": a.get("visible_in", ["active"]),
                 "require_confirm": a.get("require_confirm", False),
                 "require_biometric": a.get("require_biometric", False),
@@ -134,6 +151,7 @@ def _app_definition(definition: CallDefinition) -> dict[str, Any]:
         vol.Optional("relay_token", default=""): vol.All(str, vol.Length(max=4096)),
         vol.Required("encryption_key"): vol.All(str, _encryption_key),
         vol.Optional("license"): vol.All(str, vol.Length(max=8192)),
+        vol.Optional("hardware"): HARDWARE_SCHEMA,
     }
 )
 @websocket_api.async_response
@@ -164,6 +182,7 @@ async def ws_register_device(
         relay_token=msg["relay_token"],
         encryption_key=msg["encryption_key"],
         license_token=msg.get("license"),
+        hardware=msg.get("hardware"),
     )
     connection.send_result(
         msg["id"],
