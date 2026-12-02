@@ -90,7 +90,10 @@ as drop targets and a layers panel.
   blocks that use them. In the designer the steps stay visible with
   "Next: Summary".
 - The type only picks a ready starting design (doorbell, intrusion, custom,
-  ...): nothing else. The Type step appears only when creating a call.
+  ...): nothing else. The Type step appears only when creating a call. The
+  type is not saved and the `call_types.*` capabilities go (no plan limit by
+  type); the other plan limits stay (number of calls, actions per call, live
+  stream background).
 - Layers panel as its own column right of the properties; drag and drop there
   too, with a translucent placeholder where the item lands: inside a row a new
   column (never a replacement), in a zone or between rows a new row created
@@ -171,15 +174,41 @@ the new format; existing development data is cleared by hand.
 - `streams.py` (cameras started with the call) and the app definition sent to
   phones follow the new paths (backgrounds and stream elements in every zone of
   both layouts).
-- Capabilities: unchanged (`backgrounds.stream` granted for now).
+- Capabilities: `call_types.*` removed from the registry (integration, app and
+  relay plans) together with the `type` field of definitions;
+  `backgrounds.stream` stays granted for now.
+- Devices: the app reports, when it registers, its manufacturer and model and
+  its real screen metrics (window size in dp, density, system bar insets);
+  the integration stores them with the device and gives them to the panel.
+- Designer favourites (phone models) saved in the integration, for the whole
+  installation.
 
 ## Panel
 
 - Wizard reorganised as above; the Type step appears only when creating a
   call and only fills the starting design.
 - Designer: four columns (blocks, phone, properties, layers) under the steps
-  bar; undo / redo; phone catalog (Galaxy A56, Galaxy S25, Pixel 9, compact
-  Android, iPhone 16, iPhone SE) with size in dp, cut-out and system bars.
+  bar; undo / redo.
+- Phone catalog: a JSON file shipped with the panel, one entry per model with
+  all the data a faithful preview may need, even if not all used at first, so
+  that new models are added by adding entries:
+  - identity: id, name, manufacturer, platform (android / ios), form (phone /
+    tablet), release year, model identifiers reported by the phone (e.g.
+    Android `MODEL` values such as `SM-A566B`) used for matching;
+  - screen: size in dp (portrait), density, resolution in px, diagonal in
+    inches, corner radius;
+  - covered areas: cut-out (none / hole / notch / island, with position and
+    size), status bar height, navigation bar (gesture / buttons, height),
+    safe areas in portrait and landscape;
+  - frame: image to draw around the screen (path of an SVG/PNG shipped with
+    the panel) and the position of the screen inside it.
+- Phone selector: the list shows the models of the registered phones (matched
+  through the reported model identifiers, labelled with the phone's name, e.g.
+  "Paolo · Galaxy A56"), then the favourites, then "Others…". A registered
+  phone whose model is not in the catalog is drawn from the metrics it
+  reported, with a plain frame. "Others…" opens a dialog with search and
+  filters (manufacturer, platform, form, screen size); each model can be
+  starred to become a favourite and appear in the first list.
 - Drag and drop with SortableJS, bundled in the panel (the builder's call,
   as the best fit): nested lists, placeholder, touch support; the same library
   for the phone and the layers panel.
@@ -205,21 +234,14 @@ the new format; existing development data is cleared by hand.
   full screen, zones in a side column, controls at the side).
 - The rotation setting and the background behaviour stay as they are.
 
-## Open question
-
-- Today the free plan gates calls by type (`call_types.*` capabilities: e.g.
-  intrusion, fire, gas are Pro). If the type is only a starting design and is
-  not saved, that gate goes. To decide: drop the type field and the
-  `call_types.*` capabilities (the plan limits stay: number of calls, actions
-  per call, live stream background), or keep the type saved only for the
-  plan.
-
 ## Left to the builder
 
 - Component split inside the panel and the app, file names (by feature).
 - Exact dp values of spacing, the phone catalog figures (from the prototype),
   the order of block properties.
 - Ids of the data sources and actions owned by blocks.
+- Location of the catalog JSON and of the frame images in the panel sources;
+  the first set of models (at least those of the prototype) and their figures.
 - How the designer marks incomplete blocks (prototype: none; the summary lists
   them).
 
@@ -228,6 +250,7 @@ the new format; existing development data is cleared by hand.
 1. Integration: model, validation, schema, `streams.py`, tests.
 2. Panel: wizard reorganisation and designer (phone, zones, properties with
    native fields, layers, drag and drop, real previews), summary.
-3. App: renderer of the new model, landscape layouts, styles.
+3. App: renderer of the new model, landscape layouts, styles; model and screen
+   metrics reported at registration.
 4. Verification on Home Assistant 2026.2 / 2026.8 / 2026.11 and on the phone;
    docs (README, protocol, schema).
