@@ -1,4 +1,4 @@
-# App protocol (version 2)
+# App protocol (version 1)
 
 Contract between the integration and the mobile app. The app talks to Home
 Assistant over its standard WebSocket API, authenticated with the user's

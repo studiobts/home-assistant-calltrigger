@@ -176,7 +176,7 @@ export const blankDefinition = (id: string): CallDefinition => ({
   conditions: [],
   targets: { device_ids: [], user_ids: [] },
   ring: { timeout: 30, cooldown: 10, broadcast: false, escalation: null },
-  options: { preview_on_lock_screen: true, automation_only: false },
+  options: { automation_only: false },
   ...custom(),
 });
 

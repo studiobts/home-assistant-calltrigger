@@ -182,8 +182,6 @@ export interface CallDefinition {
   screens: Record<ScreenName, ScreenLayouts>;
   actions: Action[];
   options: {
-    preview_on_lock_screen?: boolean;
-    preview_stream_entity?: string;
     /** No triggers: the call is started only by automations (trigger_call). */
     automation_only?: boolean;
   };

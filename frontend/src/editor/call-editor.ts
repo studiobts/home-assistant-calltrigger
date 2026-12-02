@@ -217,40 +217,26 @@ export class CbCallEditor extends LitElement {
         @cb-phone-change=${this._onPhone}
         @cb-go-to=${this._goToStep}
       >
-        <div class="spread header">
-          <div class="title">
-            <ha-icon icon=${this._type ? CALL_TYPES[this._type].icon : "mdi:phone-ring"}></ha-icon>
-            <h2>${this.isNew ? "New call" : this._draft.name}</h2>
-          </div>
-          <ol class="steps">
-            ${steps.map(
-              ([id, label], index) => html`
-                <li>
-                  <button
-                    class="step ${index === this._step ? "current" : ""} ${this._problems[id] ? "invalid" : ""}"
-                    aria-current=${index === this._step ? "step" : "false"}
-                    ?disabled=${index > this._reached}
-                    @click=${() => this._goTo(index)}
-                  >
-                    <span class="number">${index + 1}</span>${label}
-                  </button>
-                </li>
-              `,
-            )}
-          </ol>
-          <div class="row">
-            <button @click=${this._cancel}>Cancel</button>
-            <button ?disabled=${this._step === 0} @click=${() => (this._step -= 1)}>
-              <ha-icon icon="mdi:arrow-left"></ha-icon>Back
-            </button>
-            ${last
-              ? html`<button class="primary" ?disabled=${this._busy} @click=${this._save}>Save</button>`
-              : html`<button class="primary" ?disabled=${this._busy} @click=${this._next}>
-                  Next: ${steps[this._step + 1][1]}<ha-icon icon="mdi:arrow-right"></ha-icon>
-                </button>`}
-            ${this.isNew || last ? "" : html`<button class="primary" ?disabled=${this._busy} @click=${this._save}>Save</button>`}
-          </div>
+        <div class="title">
+          <ha-icon icon=${this._type ? CALL_TYPES[this._type].icon : "mdi:phone-ring"}></ha-icon>
+          <h2>${this.isNew ? "New call" : this._draft.name}</h2>
         </div>
+        <ol class="steps" aria-label="Steps">
+          ${steps.map(
+            ([id, label], index) => html`
+              <li>
+                <button
+                  class="step ${index < this._step ? "done" : ""} ${this._problems[id] ? "invalid" : ""}"
+                  aria-current=${index === this._step ? "step" : "false"}
+                  ?disabled=${index > this._reached}
+                  @click=${() => this._goTo(index)}
+                >
+                  <span class="number">${index + 1}</span><span class="label">${label}</span>
+                </button>
+              </li>
+            `,
+          )}
+        </ol>
 
         ${this._error ? html`<div class="card error" role="alert">${this._error}</div>` : ""}
         ${problems
@@ -262,7 +248,28 @@ export class CbCallEditor extends LitElement {
             </div>`
           : ""}
 
-        <div class="body ${wide ? "" : "card"}">${this._renderStep(step)}</div>
+        <div class="body ${wide ? "" : "card narrow"}">${this._renderStep(step)}</div>
+
+        <div class="footer">
+          <div>
+            ${this._step > 0
+              ? html`<button @click=${() => (this._step -= 1)}><ha-icon icon="mdi:arrow-left"></ha-icon>Back: ${steps[this._step - 1][1]}</button>`
+              : ""}
+          </div>
+          <div class="center">
+            <button @click=${this._cancel}>Cancel</button>
+            ${this.isNew ? "" : html`<button class="primary" ?disabled=${this._busy} @click=${this._save}>Save</button>`}
+          </div>
+          <div class="end">
+            ${!last
+              ? html`<button class="primary" ?disabled=${this._busy} @click=${this._next}>
+                  Next: ${steps[this._step + 1][1]}<ha-icon icon="mdi:arrow-right"></ha-icon>
+                </button>`
+              : this.isNew
+                ? html`<button class="primary" ?disabled=${this._busy} @click=${this._save}>Save</button>`
+                : ""}
+          </div>
+        </div>
       </div>
     `;
   }
@@ -310,8 +317,12 @@ export class CbCallEditor extends LitElement {
         flex: 1;
         min-height: 0;
       }
-      .header {
-        flex-wrap: wrap;
+      /* Form steps: a readable width. */
+      .body.narrow {
+        width: 100%;
+        max-width: 860px;
+        margin: 0 auto;
+        box-sizing: border-box;
       }
 
       .title {
@@ -320,25 +331,55 @@ export class CbCallEditor extends LitElement {
         gap: 10px;
       }
 
+      .title h2 {
+        margin: 0;
+      }
+
       .title ha-icon {
         --mdc-icon-size: 28px;
         color: var(--primary-color);
       }
 
+      /* Steps joined in one bar. */
       .steps {
         display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
         margin: 0;
         padding: 0;
         list-style: none;
+        border: 1px solid var(--divider-color);
+        border-radius: 22px;
+        overflow: hidden;
+        background: var(--card-background-color);
+      }
+
+      .steps li {
+        flex: 1 1 0;
+        min-width: 0;
+        display: flex;
+      }
+
+      .steps li + li {
+        border-left: 1px solid var(--divider-color);
       }
 
       .step {
-        border-radius: 16px;
+        flex: 1;
+        min-width: 0;
+        justify-content: center;
+        border: 0;
+        border-radius: 0;
+        padding: 10px 8px;
+        background: none;
+      }
+
+      .step .label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
 
       .step .number {
+        flex: none;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -349,19 +390,53 @@ export class CbCallEditor extends LitElement {
         font-size: 12px;
       }
 
-      .step.current {
-        border-color: var(--primary-color);
-        color: var(--primary-color);
+      .step.done .number {
+        background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.25);
       }
 
-      .step.current .number {
+      .step[aria-current="step"] {
         background: var(--primary-color);
         color: var(--text-primary-color, #fff);
       }
 
-      .step.invalid {
-        border-color: var(--error-color);
+      .step[aria-current="step"] .number {
+        background: var(--text-primary-color, #fff);
+        color: var(--primary-color);
+      }
+
+      .step.invalid:not([aria-current="step"]) {
         color: var(--error-color);
+      }
+
+      .step.invalid .number {
+        background: var(--error-color);
+        color: #fff;
+      }
+
+      .footer {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .footer .center {
+        display: flex;
+        gap: 8px;
+      }
+
+      .footer .end {
+        display: flex;
+        justify-content: flex-end;
+      }
+
+      @media (max-width: 700px) {
+        .step .label {
+          display: none;
+        }
+        .step[aria-current="step"] .label {
+          display: inline;
+        }
       }
 
       .error {

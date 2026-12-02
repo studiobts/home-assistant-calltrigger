@@ -21,7 +21,6 @@ def _stream_row(camera: str | None) -> dict:
 
 def _definition() -> dict:
     definition = copy.deepcopy(DOORBELL)
-    definition["options"] = {"preview_stream_entity": "camera.preview"}
     definition["screens"] = {
         "ringing": {
             "portrait": {
@@ -43,14 +42,12 @@ def _definition() -> dict:
 
 
 def test_cameras_of_a_definition() -> None:
-    """Preview, stream elements and stream backgrounds; the override replaces cameras."""
+    """Stream elements and stream backgrounds; the override replaces cameras."""
     assert streams.cameras_for(_definition(), {}) == {
-        "camera.preview",
         "camera.door",
         "camera.yard",
     }
     assert streams.cameras_for(_definition(), {"camera_entity": "camera.other"}) == {
-        "camera.preview",
         "camera.other",
     }
     assert streams.cameras_for(DOORBELL, {}) == set()
@@ -75,7 +72,6 @@ async def test_streams_start_with_the_call(
         await hass.async_block_till_done()
     assert sorted(c.args[1:] for c in prepare.call_args_list) == [
         ("camera.door", 40),
-        ("camera.preview", 40),
         ("camera.yard", 40),
     ]
 

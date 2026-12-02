@@ -31,8 +31,6 @@ HLS = "hls"
 def cameras_for(definition: CallDefinition, overrides: dict[str, Any]) -> set[str]:
     """Camera entities a call may stream, as the app chooses them."""
     cameras: set[str] = set()
-    if preview := definition.get("options", {}).get("preview_stream_entity"):
-        cameras.add(preview)
     for element in iter_elements(definition.get("screens", {})):
         if element["type"] != "stream":
             continue

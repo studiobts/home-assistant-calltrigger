@@ -118,7 +118,7 @@ one opens:
 
 1. **Type**: doorbell, gate, intrusion, fire... picks a ready starting
    design (only when creating a call; the type is not saved);
-2. **Call**: name, id, priority, stream preview options;
+2. **Call**: name, id, priority;
 3. **Activation**: triggers and conditions with the native automation
    editors, or "only from automations";
 4. **Recipients & ring**: devices / users, timeout, cooldown, broadcast,
@@ -167,7 +167,7 @@ has no relay server), so the video comes through HLS, with a few seconds of
 delay.
 
 When a call starts, the integration starts the HLS stream of every camera
-the call may show (preview, stream elements, stream backgrounds), in parallel
+the call may show (stream elements and stream backgrounds), in parallel
 with the notification, and keeps it for the whole ringing: by the time the
 phone asks for it, it is ready.
 

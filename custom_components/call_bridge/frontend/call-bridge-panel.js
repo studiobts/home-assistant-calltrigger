@@ -3841,10 +3841,7 @@ var q = {
 		broadcast: !1,
 		escalation: null
 	},
-	options: {
-		preview_on_lock_screen: !0,
-		automation_only: !1
-	},
+	options: { automation_only: !1 },
 	...wn()
 }), Dn = (e, t, n) => {
 	let r = q[t], i = e.name.trim() && (!n || e.name !== q[n].label);
@@ -4089,25 +4086,15 @@ var Nn = {
 	name: "Name",
 	id: "Id",
 	priority: "Priority",
-	enabled: "Enabled",
-	preview_on_lock_screen: "Show the stream preview on the lock screen",
-	preview_stream_entity: "Low resolution camera for the preview (optional)"
-}, Pn = {
-	id: "Used by call_bridge.trigger_call; it cannot be changed after saving.",
-	preview_on_lock_screen: "On Android the stream can start before the answer, muted. iOS shows it only after the answer."
-}, Fn = class extends Z {
+	enabled: "Enabled"
+}, Pn = { id: "Used by call_bridge.trigger_call; it cannot be changed after saving." }, Fn = class extends Z {
 	_onChange(e) {
 		let t = this.definition, n = e.name ?? "", r = this.isNew && t.id === On(t.name) && e.id === t.id;
 		this.patch({
 			name: n,
 			id: r ? On(n) : e.id ?? "",
 			priority: e.priority,
-			enabled: e.enabled ?? !1,
-			options: {
-				...t.options,
-				preview_on_lock_screen: e.preview_on_lock_screen ?? !1,
-				preview_stream_entity: e.preview_stream_entity || void 0
-			}
+			enabled: e.enabled ?? !1
 		});
 	}
 	render() {
@@ -4134,22 +4121,12 @@ var Nn = {
 			{
 				name: "enabled",
 				selector: { boolean: {} }
-			},
-			{
-				name: "preview_on_lock_screen",
-				selector: { boolean: {} }
-			},
-			{
-				name: "preview_stream_entity",
-				selector: { entity: { filter: { domain: "camera" } } }
 			}
 		], n = {
 			name: e.name,
 			id: e.id,
 			priority: e.priority,
-			enabled: e.enabled,
-			preview_on_lock_screen: e.options.preview_on_lock_screen ?? !0,
-			preview_stream_entity: e.options.preview_stream_entity
+			enabled: e.enabled
 		};
 		return w`${M(this.hass, t, n, Nn, (e) => this._onChange(e), Pn)}`;
 	}
@@ -4754,36 +4731,24 @@ var Hn = /^[a-z0-9_]+$/, Un = /^\+?[0-9 ()-]{2,20}$/, Wn = async (e, t) => e.cal
         @cb-phone-change=${this._onPhone}
         @cb-go-to=${this._goToStep}
       >
-        <div class="spread header">
-          <div class="title">
-            <ha-icon icon=${this._type ? q[this._type].icon : "mdi:phone-ring"}></ha-icon>
-            <h2>${this.isNew ? "New call" : this._draft.name}</h2>
-          </div>
-          <ol class="steps">
-            ${e.map(([e, t], n) => w`
-                <li>
-                  <button
-                    class="step ${n === this._step ? "current" : ""} ${this._problems[e] ? "invalid" : ""}"
-                    aria-current=${n === this._step ? "step" : "false"}
-                    ?disabled=${n > this._reached}
-                    @click=${() => this._goTo(n)}
-                  >
-                    <span class="number">${n + 1}</span>${t}
-                  </button>
-                </li>
-              `)}
-          </ol>
-          <div class="row">
-            <button @click=${this._cancel}>Cancel</button>
-            <button ?disabled=${this._step === 0} @click=${() => --this._step}>
-              <ha-icon icon="mdi:arrow-left"></ha-icon>Back
-            </button>
-            ${r ? w`<button class="primary" ?disabled=${this._busy} @click=${this._save}>Save</button>` : w`<button class="primary" ?disabled=${this._busy} @click=${this._next}>
-                  Next: ${e[this._step + 1][1]}<ha-icon icon="mdi:arrow-right"></ha-icon>
-                </button>`}
-            ${this.isNew || r ? "" : w`<button class="primary" ?disabled=${this._busy} @click=${this._save}>Save</button>`}
-          </div>
+        <div class="title">
+          <ha-icon icon=${this._type ? q[this._type].icon : "mdi:phone-ring"}></ha-icon>
+          <h2>${this.isNew ? "New call" : this._draft.name}</h2>
         </div>
+        <ol class="steps" aria-label="Steps">
+          ${e.map(([e, t], n) => w`
+              <li>
+                <button
+                  class="step ${n < this._step ? "done" : ""} ${this._problems[e] ? "invalid" : ""}"
+                  aria-current=${n === this._step ? "step" : "false"}
+                  ?disabled=${n > this._reached}
+                  @click=${() => this._goTo(n)}
+                >
+                  <span class="number">${n + 1}</span><span class="label">${t}</span>
+                </button>
+              </li>
+            `)}
+        </ol>
 
         ${this._error ? w`<div class="card error" role="alert">${this._error}</div>` : ""}
         ${n ? w`<div class="card problems" role="alert">
@@ -4793,7 +4758,22 @@ var Hn = /^[a-z0-9_]+$/, Un = /^\+?[0-9 ()-]{2,20}$/, Wn = async (e, t) => e.cal
               </ul>
             </div>` : ""}
 
-        <div class="body ${i ? "" : "card"}">${this._renderStep(t)}</div>
+        <div class="body ${i ? "" : "card narrow"}">${this._renderStep(t)}</div>
+
+        <div class="footer">
+          <div>
+            ${this._step > 0 ? w`<button @click=${() => --this._step}><ha-icon icon="mdi:arrow-left"></ha-icon>Back: ${e[this._step - 1][1]}</button>` : ""}
+          </div>
+          <div class="center">
+            <button @click=${this._cancel}>Cancel</button>
+            ${this.isNew ? "" : w`<button class="primary" ?disabled=${this._busy} @click=${this._save}>Save</button>`}
+          </div>
+          <div class="end">
+            ${r ? this.isNew ? w`<button class="primary" ?disabled=${this._busy} @click=${this._save}>Save</button>` : "" : w`<button class="primary" ?disabled=${this._busy} @click=${this._next}>
+                  Next: ${e[this._step + 1][1]}<ha-icon icon="mdi:arrow-right"></ha-icon>
+                </button>`}
+          </div>
+        </div>
       </div>
     `;
 	}
@@ -4832,8 +4812,12 @@ var Hn = /^[a-z0-9_]+$/, Un = /^\+?[0-9 ()-]{2,20}$/, Wn = async (e, t) => e.cal
         flex: 1;
         min-height: 0;
       }
-      .header {
-        flex-wrap: wrap;
+      /* Form steps: a readable width. */
+      .body.narrow {
+        width: 100%;
+        max-width: 860px;
+        margin: 0 auto;
+        box-sizing: border-box;
       }
 
       .title {
@@ -4842,25 +4826,55 @@ var Hn = /^[a-z0-9_]+$/, Un = /^\+?[0-9 ()-]{2,20}$/, Wn = async (e, t) => e.cal
         gap: 10px;
       }
 
+      .title h2 {
+        margin: 0;
+      }
+
       .title ha-icon {
         --mdc-icon-size: 28px;
         color: var(--primary-color);
       }
 
+      /* Steps joined in one bar. */
       .steps {
         display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
         margin: 0;
         padding: 0;
         list-style: none;
+        border: 1px solid var(--divider-color);
+        border-radius: 22px;
+        overflow: hidden;
+        background: var(--card-background-color);
+      }
+
+      .steps li {
+        flex: 1 1 0;
+        min-width: 0;
+        display: flex;
+      }
+
+      .steps li + li {
+        border-left: 1px solid var(--divider-color);
       }
 
       .step {
-        border-radius: 16px;
+        flex: 1;
+        min-width: 0;
+        justify-content: center;
+        border: 0;
+        border-radius: 0;
+        padding: 10px 8px;
+        background: none;
+      }
+
+      .step .label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
 
       .step .number {
+        flex: none;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -4871,19 +4885,53 @@ var Hn = /^[a-z0-9_]+$/, Un = /^\+?[0-9 ()-]{2,20}$/, Wn = async (e, t) => e.cal
         font-size: 12px;
       }
 
-      .step.current {
-        border-color: var(--primary-color);
-        color: var(--primary-color);
+      .step.done .number {
+        background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.25);
       }
 
-      .step.current .number {
+      .step[aria-current="step"] {
         background: var(--primary-color);
         color: var(--text-primary-color, #fff);
       }
 
-      .step.invalid {
-        border-color: var(--error-color);
+      .step[aria-current="step"] .number {
+        background: var(--text-primary-color, #fff);
+        color: var(--primary-color);
+      }
+
+      .step.invalid:not([aria-current="step"]) {
         color: var(--error-color);
+      }
+
+      .step.invalid .number {
+        background: var(--error-color);
+        color: #fff;
+      }
+
+      .footer {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .footer .center {
+        display: flex;
+        gap: 8px;
+      }
+
+      .footer .end {
+        display: flex;
+        justify-content: flex-end;
+      }
+
+      @media (max-width: 700px) {
+        .step .label {
+          display: none;
+        }
+        .step[aria-current="step"] .label {
+          display: inline;
+        }
       }
 
       .error {
