@@ -16,7 +16,7 @@ import aiohttp
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import PROTOCOL_VERSION, RELAY_URL
+from .const import RELAY_PROTOCOL_VERSION, RELAY_URL
 from .models import Device
 from .security.crypto import encrypt_payload
 
@@ -37,7 +37,7 @@ class RelayClient:
     ) -> bool:
         """Send one push message. Return True if the relay accepted it."""
         body = {
-            "protocol_version": PROTOCOL_VERSION,
+            "protocol_version": RELAY_PROTOCOL_VERSION,
             "relay_token": device.relay_token,
             "kind": kind,
             "priority": "high" if high_priority else "normal",
