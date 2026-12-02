@@ -223,8 +223,9 @@ the new format; existing development data is cleared by hand.
 - Validation per step as today; the Design step blocks "Next" while a block is
   incomplete (marked in the phone and in the layers); the summary lists the
   problems with "Fix".
-- Summary: data on the left (type, call, activation, recipients, design,
-  actions, data read at call start), preview on the right with real streams.
+- Summary: data on the left (call, activation, recipients, design, actions,
+  data read at call start; the type is not saved, so not shown), preview on
+  the right with real streams.
 
 ## App
 
