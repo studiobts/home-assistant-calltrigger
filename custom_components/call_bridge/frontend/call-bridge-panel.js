@@ -4725,7 +4725,7 @@ var Hn = /^[a-z0-9_]+$/, Un = /^\+?[0-9 ()-]{2,20}$/, Wn = async (e, t) => e.cal
 		let e = this._steps, [t] = e[this._step], n = t === "summary" ? void 0 : this._problems[t], r = this._step === e.length - 1, i = t === "design" || t === "summary";
 		return w`
       <div
-        class="editor ${i ? "wide" : ""}"
+        class="editor ${i ? "wide" : "narrow"}"
         @cb-definition-changed=${this._onChange}
         @cb-type-picked=${this._onType}
         @cb-phone-change=${this._onPhone}
@@ -4758,7 +4758,7 @@ var Hn = /^[a-z0-9_]+$/, Un = /^\+?[0-9 ()-]{2,20}$/, Wn = async (e, t) => e.cal
               </ul>
             </div>` : ""}
 
-        <div class="body ${i ? "" : "card narrow"}">${this._renderStep(t)}</div>
+        <div class="body">${i ? this._renderStep(t) : w`<div class="card">${this._renderStep(t)}</div>`}</div>
 
         <div class="footer">
           <div>
@@ -4803,23 +4803,33 @@ var Hn = /^[a-z0-9_]+$/, Un = /^\+?[0-9 ()-]{2,20}$/, Wn = async (e, t) => e.cal
         flex-direction: column;
         gap: 12px;
       }
-      /* Designer and summary: the editor fills the window, each column scrolls. */
-      .editor.wide {
+      /* The editor fills the window: steps on top, buttons always at the
+         bottom, the step in between (forms scroll, designer and summary
+         columns scroll on their own). */
+      .editor {
         height: calc(100vh - var(--header-height, 56px) - 40px);
-        min-height: 560px;
+        min-height: 480px;
       }
-      .editor.wide .body {
+      .body {
         flex: 1;
         min-height: 0;
       }
-      /* Form steps: a readable width. */
-      .body.narrow {
+      .editor.narrow .body {
+        overflow: auto;
+      }
+      /* Form steps: everything in a readable width. */
+      .editor.narrow > * {
         width: 100%;
         max-width: 860px;
-        margin: 0 auto;
+        margin-inline: auto;
         box-sizing: border-box;
       }
-
+      .editor > * {
+        flex-shrink: 0;
+      }
+      .editor > .body {
+        flex-shrink: 1;
+      }
       .title {
         display: flex;
         align-items: center;

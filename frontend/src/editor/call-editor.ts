@@ -211,7 +211,7 @@ export class CbCallEditor extends LitElement {
     const wide = step === "design" || step === "summary";
     return html`
       <div
-        class="editor ${wide ? "wide" : ""}"
+        class="editor ${wide ? "wide" : "narrow"}"
         @cb-definition-changed=${this._onChange}
         @cb-type-picked=${this._onType}
         @cb-phone-change=${this._onPhone}
@@ -248,7 +248,7 @@ export class CbCallEditor extends LitElement {
             </div>`
           : ""}
 
-        <div class="body ${wide ? "" : "card narrow"}">${this._renderStep(step)}</div>
+        <div class="body">${wide ? this._renderStep(step) : html`<div class="card">${this._renderStep(step)}</div>`}</div>
 
         <div class="footer">
           <div>
@@ -308,23 +308,33 @@ export class CbCallEditor extends LitElement {
         flex-direction: column;
         gap: 12px;
       }
-      /* Designer and summary: the editor fills the window, each column scrolls. */
-      .editor.wide {
+      /* The editor fills the window: steps on top, buttons always at the
+         bottom, the step in between (forms scroll, designer and summary
+         columns scroll on their own). */
+      .editor {
         height: calc(100vh - var(--header-height, 56px) - 40px);
-        min-height: 560px;
+        min-height: 480px;
       }
-      .editor.wide .body {
+      .body {
         flex: 1;
         min-height: 0;
       }
-      /* Form steps: a readable width. */
-      .body.narrow {
+      .editor.narrow .body {
+        overflow: auto;
+      }
+      /* Form steps: everything in a readable width. */
+      .editor.narrow > * {
         width: 100%;
         max-width: 860px;
-        margin: 0 auto;
+        margin-inline: auto;
         box-sizing: border-box;
       }
-
+      .editor > * {
+        flex-shrink: 0;
+      }
+      .editor > .body {
+        flex-shrink: 1;
+      }
       .title {
         display: flex;
         align-items: center;
