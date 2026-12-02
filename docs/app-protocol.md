@@ -6,6 +6,22 @@ OAuth tokens. All commands below are prefixed with `call_bridge/`.
 
 ## Pairing
 
+The app logs in to Home Assistant (OAuth or a long-lived token), or scans the
+QR code of the panel (since 0.6.0): Devices, "Pair a new phone". The admin
+chooses the Home Assistant user the phone acts as (default: themselves); the
+QR is the link `callbridge://pair?url=<external address>&code=<code>`, with a
+random code valid 10 minutes and usable once. The app exchanges it:
+
+`POST /api/call_bridge/pair` (no authentication) `{"code", "name"}` →
+`{"access_token"}`, a long-lived access token of that user named
+"Call Bridge: <name> (<date>)", revocable in the user's profile. A wrong or
+expired code answers 401 and counts as a failed login (IP ban, if enabled).
+The admin command `call_bridge/pairing/create` `{user_id?}` returns
+`{url, link, expires_at}`; it fails with `no_external_url` when Home Assistant
+has no external address (or Home Assistant Cloud).
+
+Then, with the token:
+
 1. The app gets a `relay_token` from the relay (`POST /register`).
 2. The app generates a random `device_id` (16-64 chars, `[A-Za-z0-9_-]`) and
    a 32-byte AES key, both kept in secure storage.

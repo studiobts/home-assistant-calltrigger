@@ -8,6 +8,7 @@ import { sharedStyles } from "../styles";
 import type { CallDefinition, Device, HaUser, HomeAssistant } from "../types";
 import { formatDate } from "../utils";
 import { changed, showError } from "./events";
+import "./pairing-card";
 
 export class CbDevicesView extends LitElement {
   static override properties = {
@@ -83,8 +84,10 @@ export class CbDevicesView extends LitElement {
       <div class="stack">
         <h2>Devices</h2>
         <p class="hint">
-          Phones appear here after logging in to this Home Assistant from the Call Bridge app.
+          Phones appear here once paired: with the QR code below, or by logging in to this Home
+          Assistant from the Call Bridge app.
         </p>
+        <cb-pairing-card .hass=${this.hass} .users=${this.users}></cb-pairing-card>
         ${this.devices.length === 0
           ? html`<div class="card muted">No devices paired yet.</div>`
           : this.devices.map(

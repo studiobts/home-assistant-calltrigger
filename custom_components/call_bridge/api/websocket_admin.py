@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlencode
 
 import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 import homeassistant.helpers.config_validation as cv
+from homeassistant.helpers.network import NoURLAvailableError, get_url
 
-from ..const import DOMAIN, PROTOCOL_VERSION
+from ..const import DOMAIN, PAIR_LINK, PROTOCOL_VERSION
 from ..runtime import CallBridgeData, get_runtime
 from ..validation import InvalidDefinition, async_validate_definition
 
@@ -223,6 +225,48 @@ SETTINGS_SCHEMA = vol.Schema(
 )
 
 
+# Pairing of new phones ------------------------------------------------------
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/pairing/create",
+        vol.Optional("user_id"): str,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_pairing_create(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """One-time code and QR link to pair a new phone as ``user_id`` (default: the admin)."""
+    if not (data := _runtime(hass, connection, msg)):
+        return
+    user = await hass.auth.async_get_user(msg.get("user_id", connection.user.id))
+    if user is None or not user.is_active or user.system_generated:
+        connection.send_error(msg["id"], "invalid_user", "Choose an active user")
+        return
+    try:
+        # The phone must reach Home Assistant from outside the home too.
+        url = get_url(hass, allow_internal=False, allow_ip=False)
+    except NoURLAvailableError:
+        connection.send_error(
+            msg["id"],
+            "no_external_url",
+            "Set the external address of Home Assistant (Settings, System, Network) or use Home Assistant Cloud",
+        )
+        return
+    code, expires_at = data.pairing.async_create(user.id)
+    connection.send_result(
+        msg["id"],
+        {
+            "url": url,
+            "expires_at": expires_at,
+            "link": f"{PAIR_LINK}?{urlencode({'url': url, 'code': code})}",
+        },
+    )
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/settings/get"})
 @websocket_api.require_admin
 @callback
@@ -315,4 +359,5 @@ ADMIN_COMMANDS = (
     ws_settings_save,
     ws_favorites_get,
     ws_favorites_save,
+    ws_pairing_create,
 )

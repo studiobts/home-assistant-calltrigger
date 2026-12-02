@@ -33,6 +33,10 @@ FRONTEND_STATIC_URL: Final = "/call_bridge_static"
 
 # Authenticated view serving call snapshots.
 IMAGE_URL: Final = f"/api/{DOMAIN}/image/{{call_id}}/{{source_id}}"
+# Exchange of a pairing code (QR) for an access token, by the app.
+PAIR_URL: Final = f"/api/{DOMAIN}/pair"
+# Link of the pairing QR, opened by the app.
+PAIR_LINK: Final = "callbridge://pair"
 
 # Settings of the whole installation, sent to every phone with its config.
 # Empty buffer values: the player defaults. WebRTC port: the one of the go2rtc

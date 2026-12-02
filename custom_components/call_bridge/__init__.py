@@ -16,12 +16,13 @@ import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 
-from .api.http import CallImageView
+from .api.http import CallImageView, PairView
 from .api.websocket_admin import ADMIN_COMMANDS
 from .api.websocket_app import APP_COMMANDS
 from .call_manager import CallManager
 from .const import DOMAIN
 from .devices import DeviceManager
+from .pairing import PairingCodes
 from .panel import async_register_panel, async_register_static_path, async_remove_panel
 from .relay import RelayClient
 from .runtime import CallBridgeConfigEntry, CallBridgeData
@@ -38,6 +39,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     for command in (*ADMIN_COMMANDS, *APP_COMMANDS):
         websocket_api.async_register_command(hass, command)
     hass.http.register_view(CallImageView())
+    hass.http.register_view(PairView())
     await async_register_static_path(hass)
     return True
 
@@ -60,7 +62,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: CallBridgeConfigEntry) -
         )
 
     triggers = TriggerManager(hass, on_trigger)
-    entry.runtime_data = CallBridgeData(store, relay, devices, calls, triggers)
+    entry.runtime_data = CallBridgeData(
+        store, relay, devices, calls, triggers, PairingCodes(hass)
+    )
 
     @callback
     def update_triggers(_hass: HomeAssistant | None = None) -> None:

@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 from .call_manager import CallManager
 from .const import DOMAIN
 from .devices import DeviceManager
+from .pairing import PairingCodes
 from .relay import RelayClient
 from .store import CallBridgeStore
 from .triggers import TriggerManager
@@ -24,6 +25,7 @@ class CallBridgeData:
     devices: DeviceManager
     calls: CallManager
     triggers: TriggerManager
+    pairing: PairingCodes
 
 
 type CallBridgeConfigEntry = ConfigEntry[CallBridgeData]

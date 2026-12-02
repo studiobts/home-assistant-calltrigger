@@ -544,6 +544,10 @@ var A = "call_bridge", j = {
 		settings: t
 	}),
 	history: (e) => e.callWS({ type: `${A}/history` }),
+	createPairing: (e, t) => e.callWS({
+		type: `${A}/pairing/create`,
+		user_id: t
+	}),
 	listUsers: async (e) => (await e.callWS({ type: "config/auth/list" })).filter((e) => !e.system_generated && e.is_active)
 }, Ie = (e) => e.map(([e, t]) => ({
 	value: e,
@@ -5152,8 +5156,111 @@ var er = async () => {
 	}
 };
 customElements.define("cb-calls-view", rr);
-// src/views/devices-view.ts
+// src/views/pairing-card.ts
 var ir = class extends k {
+	static {
+		this.properties = {
+			hass: { attribute: !1 },
+			users: { attribute: !1 },
+			_open: { state: !0 },
+			_userId: { state: !0 },
+			_pairing: { state: !0 },
+			_error: { state: !0 },
+			_busy: { state: !0 },
+			_now: { state: !0 }
+		};
+	}
+	constructor() {
+		super(), this._open = !1, this._busy = !1, this._now = Date.now();
+	}
+	disconnectedCallback() {
+		super.disconnectedCallback(), clearInterval(this._timer);
+	}
+	_start() {
+		this._open = !0, this._userId = this.hass.user.id, this._pairing = void 0, this._error = void 0;
+	}
+	_close() {
+		this._open = !1, this._pairing = void 0, clearInterval(this._timer);
+	}
+	async _create() {
+		if (this._userId) {
+			this._busy = !0, this._error = void 0;
+			try {
+				this._pairing = await j.createPairing(this.hass, this._userId), this._now = Date.now(), clearInterval(this._timer), this._timer = setInterval(() => this._now = Date.now(), 1e3);
+			} catch (e) {
+				this._error = e.message ?? String(e);
+			} finally {
+				this._busy = !1;
+			}
+		}
+	}
+	_renderQr(e) {
+		let t = Math.max(0, Math.round(e.expires_at - this._now / 1e3));
+		return t ? w`
+      <div class="qr">${Le(this.hass, { qr_code: {
+			data: e.link,
+			scale: 6,
+			error_correction_level: "medium"
+		} }, void 0, () => void 0)}</div>
+      <p class="muted">
+        Open Call Bridge on the phone and choose "Scan the QR code". The code works once, for
+        ${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")} more. Home Assistant address:
+        ${e.url}
+      </p>
+      <div class="row"><button @click=${this._create}>New code</button><button @click=${this._close}>Done</button></div>
+    ` : w`<p class="muted" role="status">The code has expired.</p>
+        <div class="row"><button class="primary" @click=${this._create}>New code</button></div>`;
+	}
+	render() {
+		if (!this._open) return w`<div class="row"><button class="primary" @click=${this._start}><ha-icon icon="mdi:qrcode"></ha-icon>Pair a new phone</button></div>`;
+		let e = this.users.map((e) => ({
+			value: e.id,
+			label: e.name
+		}));
+		return w`
+      <div class="card stack">
+        <h3>Pair a new phone</h3>
+        ${this._pairing ? this._renderQr(this._pairing) : w`
+              ${M(this.hass, [{
+			name: "user_id",
+			required: !0,
+			selector: { select: {
+				mode: "dropdown",
+				options: e
+			} }
+		}], { user_id: this._userId }, { user_id: "The phone acts as" }, (e) => this._userId = e.user_id, { user_id: "The buttons of the calls run with the permissions of this user." })}
+              ${this._error ? w`<div class="error" role="alert">${this._error}</div>` : E}
+              <div class="row">
+                <button @click=${this._close}>Cancel</button>
+                <button class="primary" ?disabled=${!this._userId || this._busy} @click=${this._create}>Show the QR code</button>
+              </div>
+            `}
+      </div>
+    `;
+	}
+	static {
+		this.styles = [X, o`
+      h3 {
+        margin: 0;
+        font-weight: 500;
+      }
+      .qr {
+        display: flex;
+        justify-content: center;
+        padding: 8px;
+        background: #fff;
+        border-radius: 12px;
+        align-self: center;
+      }
+      .error {
+        color: var(--error-color);
+      }
+    `];
+	}
+};
+customElements.define("cb-pairing-card", ir);
+// src/views/devices-view.ts
+var ar = class extends k {
 	static {
 		this.properties = {
 			hass: { attribute: !1 },
@@ -5204,8 +5311,10 @@ var ir = class extends k {
       <div class="stack">
         <h2>Devices</h2>
         <p class="hint">
-          Phones appear here after logging in to this Home Assistant from the Call Bridge app.
+          Phones appear here once paired: with the QR code below, or by logging in to this Home
+          Assistant from the Call Bridge app.
         </p>
+        <cb-pairing-card .hass=${this.hass} .users=${this.users}></cb-pairing-card>
         ${this.devices.length === 0 ? w`<div class="card muted">No devices paired yet.</div>` : this.devices.map((e) => w`
                 <div class="card device ${e.revoked ? "revoked" : ""}">
                   <ha-icon icon=${e.platform === "ios" ? "mdi:apple-ios" : "mdi:android"}></ha-icon>
@@ -5274,16 +5383,16 @@ var ir = class extends k {
     `];
 	}
 };
-customElements.define("cb-devices-view", ir);
+customElements.define("cb-devices-view", ar);
 // src/views/history-view.ts
-var ar = {
+var or = {
 	ringing: "mdi:phone-ring",
 	answered: "mdi:phone-in-talk",
 	ended: "mdi:phone-hangup",
 	declined: "mdi:phone-remove",
 	missed: "mdi:phone-missed",
 	cancelled: "mdi:phone-cancel"
-}, or = class extends k {
+}, sr = class extends k {
 	static {
 		this.properties = {
 			hass: { attribute: !1 },
@@ -5323,7 +5432,7 @@ var ar = {
               <div class="card list">
                 ${this._calls.map((e) => w`
                     <div class="entry">
-                      <ha-icon icon=${ar[e.state] ?? "mdi:phone"}></ha-icon>
+                      <ha-icon icon=${or[e.state] ?? "mdi:phone"}></ha-icon>
                       <div class="info">
                         <div>${this._definitionName(e.definition_id)}</div>
                         <div class="muted">
@@ -5358,29 +5467,29 @@ var ar = {
     `];
 	}
 };
-customElements.define("cb-history-view", or);
+customElements.define("cb-history-view", sr);
 // src/views/settings-view.ts
-var sr = 18555, cr = { number: {
+var cr = 18555, lr = { number: {
 	min: 0,
 	max: 6e4,
 	step: 100,
 	mode: "box",
 	unit_of_measurement: "ms"
-} }, lr = {
+} }, ur = {
 	hls_buffer_ms: "Buffer before playing",
 	hls_live_offset_ms: "Distance from live"
-}, ur = {
+}, dr = {
 	hls_buffer_ms: "Video the HLS player collects before showing it. Empty: the player default (2500 ms). Lower starts sooner, but may stutter on mobile networks.",
 	hls_live_offset_ms: "How far behind real time the HLS player stays. Empty: the value of the stream."
-}, dr = {
+}, fr = {
 	enabled: "WebRTC through an open port",
 	host: "Public address",
 	port: "External TCP port"
-}, fr = {
+}, pr = {
 	enabled: "Lets phones away from home use WebRTC (lowest delay) by reaching the go2rtc of Home Assistant directly. Requires forwarding a TCP port of the router to port 18555 of Home Assistant.",
 	host: "Empty: the address the phone uses to reach Home Assistant.",
-	port: `The port open on the router (default ${sr}; it may differ with a destination NAT).`
-}, pr = (e) => typeof e == "number" ? e : null, mr = class extends k {
+	port: `The port open on the router (default ${cr}; it may differ with a destination NAT).`
+}, mr = (e) => typeof e == "number" ? e : null, hr = class extends k {
 	static {
 		this.properties = {
 			hass: { attribute: !1 },
@@ -5413,8 +5522,8 @@ var sr = 18555, cr = { number: {
 		let t = this._settings.stream;
 		this._settings = { stream: {
 			...t,
-			hls_buffer_ms: pr(e.hls_buffer_ms),
-			hls_live_offset_ms: pr(e.hls_live_offset_ms)
+			hls_buffer_ms: mr(e.hls_buffer_ms),
+			hls_live_offset_ms: mr(e.hls_live_offset_ms)
 		} };
 	}
 	_onPort(e) {
@@ -5424,7 +5533,7 @@ var sr = 18555, cr = { number: {
 			webrtc_port: {
 				enabled: !!e.enabled,
 				host: (e.host ?? "").trim(),
-				port: typeof e.port == "number" ? e.port : sr
+				port: typeof e.port == "number" ? e.port : cr
 			}
 		} };
 	}
@@ -5445,14 +5554,14 @@ var sr = 18555, cr = { number: {
           </p>
           ${M(this.hass, [{
 			name: "hls_buffer_ms",
-			selector: cr
+			selector: lr
 		}, {
 			name: "hls_live_offset_ms",
-			selector: cr
+			selector: lr
 		}], {
 			hls_buffer_ms: t.hls_buffer_ms ?? void 0,
 			hls_live_offset_ms: t.hls_live_offset_ms ?? void 0
-		}, lr, (e) => this._onHls(e), ur)}
+		}, ur, (e) => this._onHls(e), dr)}
         </div>
 
         <div class="card stack">
@@ -5482,7 +5591,7 @@ var sr = 18555, cr = { number: {
 				} },
 				disabled: !n.enabled
 			}
-		], n, dr, (e) => this._onPort(e), fr)}
+		], n, fr, (e) => this._onPort(e), pr)}
         </div>
 
         <div class="row end">
@@ -5506,8 +5615,8 @@ var sr = 18555, cr = { number: {
 	}
 };
 // src/call-bridge-panel.ts
-customElements.define("cb-settings-view", mr), tr();
-var hr = [
+customElements.define("cb-settings-view", hr), tr();
+var gr = [
 	[
 		"calls",
 		"Calls",
@@ -5528,7 +5637,7 @@ var hr = [
 		"Settings",
 		"mdi:cog"
 	]
-], gr = class extends k {
+], _r = class extends k {
 	static {
 		this.properties = {
 			hass: { attribute: !1 },
@@ -5576,7 +5685,7 @@ var hr = [
       </div>
       ${this._editing ? E : w`
             <nav class="tabs">
-              ${hr.map(([e, t, n]) => w`
+              ${gr.map(([e, t, n]) => w`
                   <button
                     class="tab ${this._tab === e ? "selected" : ""}"
                     @click=${() => this._tab = e}
@@ -5698,5 +5807,5 @@ var hr = [
     `];
 	}
 };
-customElements.define("call-bridge-panel", gr);
-export { gr as CallBridgePanel };
+customElements.define("call-bridge-panel", _r);
+export { _r as CallBridgePanel };

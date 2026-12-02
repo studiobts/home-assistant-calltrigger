@@ -107,7 +107,9 @@ The panel (admins only, version shown next to the title) has four tabs:
 
 - **Calls**: create a call from a type (doorbell, intrusion, gas, ...), edit,
   duplicate, enable/disable, delete, or ring a device with a test call;
-- **Devices**: paired phones, with rename, revoke and delete;
+- **Devices**: paired phones, with rename, revoke and delete, and "Pair a new
+  phone": a QR code the app scans, for the Home Assistant user you choose
+  (valid 10 minutes, once; it needs the external address of Home Assistant);
 - **History**: calls since the last restart;
 - **Settings**: valid for every phone, which receives them with its
   configuration and shows them read-only: HLS buffer and distance from live,

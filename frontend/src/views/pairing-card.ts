@@ -1,0 +1,147 @@
+// Pairing of a new phone: the user it will act as, then a QR the app scans.
+// The QR holds the external address and a one-time code valid 10 minutes.
+
+import { LitElement, css, html, nothing } from "lit";
+import { api } from "../api";
+import { form, selector } from "../components/form";
+import { sharedStyles } from "../styles";
+import type { HaUser, HomeAssistant } from "../types";
+
+interface Pairing {
+  url: string;
+  link: string;
+  expires_at: number;
+}
+
+export class CbPairingCard extends LitElement {
+  static override properties = {
+    hass: { attribute: false },
+    users: { attribute: false },
+    _open: { state: true },
+    _userId: { state: true },
+    _pairing: { state: true },
+    _error: { state: true },
+    _busy: { state: true },
+    _now: { state: true },
+  };
+
+  declare hass: HomeAssistant;
+  declare users: HaUser[];
+  declare _open: boolean;
+  declare _userId: string | undefined;
+  declare _pairing: Pairing | undefined;
+  declare _error: string | undefined;
+  declare _busy: boolean;
+  declare _now: number;
+  private _timer?: ReturnType<typeof setInterval>;
+
+  constructor() {
+    super();
+    this._open = false;
+    this._busy = false;
+    this._now = Date.now();
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    clearInterval(this._timer);
+  }
+
+  private _start(): void {
+    this._open = true;
+    this._userId = this.hass.user.id;
+    this._pairing = undefined;
+    this._error = undefined;
+  }
+
+  private _close(): void {
+    this._open = false;
+    this._pairing = undefined;
+    clearInterval(this._timer);
+  }
+
+  private async _create(): Promise<void> {
+    if (!this._userId) return;
+    this._busy = true;
+    this._error = undefined;
+    try {
+      this._pairing = await api.createPairing(this.hass, this._userId);
+      this._now = Date.now();
+      clearInterval(this._timer);
+      this._timer = setInterval(() => (this._now = Date.now()), 1000);
+    } catch (err) {
+      this._error = (err as { message?: string }).message ?? String(err);
+    } finally {
+      this._busy = false;
+    }
+  }
+
+  private _renderQr(pairing: Pairing) {
+    const left = Math.max(0, Math.round(pairing.expires_at - this._now / 1000));
+    if (!left) {
+      return html`<p class="muted" role="status">The code has expired.</p>
+        <div class="row"><button class="primary" @click=${this._create}>New code</button></div>`;
+    }
+    return html`
+      <div class="qr">${selector(this.hass, { qr_code: { data: pairing.link, scale: 6, error_correction_level: "medium" } }, undefined, () => undefined)}</div>
+      <p class="muted">
+        Open Call Bridge on the phone and choose "Scan the QR code". The code works once, for
+        ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} more. Home Assistant address:
+        ${pairing.url}
+      </p>
+      <div class="row"><button @click=${this._create}>New code</button><button @click=${this._close}>Done</button></div>
+    `;
+  }
+
+  protected override render() {
+    if (!this._open) {
+      return html`<div class="row"><button class="primary" @click=${this._start}><ha-icon icon="mdi:qrcode"></ha-icon>Pair a new phone</button></div>`;
+    }
+    const options = this.users.map((user) => ({ value: user.id, label: user.name }));
+    return html`
+      <div class="card stack">
+        <h3>Pair a new phone</h3>
+        ${this._pairing
+          ? this._renderQr(this._pairing)
+          : html`
+              ${form(
+                this.hass,
+                [{ name: "user_id", required: true, selector: { select: { mode: "dropdown", options } } }],
+                { user_id: this._userId },
+                { user_id: "The phone acts as" },
+                (v) => (this._userId = v.user_id),
+                { user_id: "The buttons of the calls run with the permissions of this user." },
+              )}
+              ${this._error ? html`<div class="error" role="alert">${this._error}</div>` : nothing}
+              <div class="row">
+                <button @click=${this._close}>Cancel</button>
+                <button class="primary" ?disabled=${!this._userId || this._busy} @click=${this._create}>Show the QR code</button>
+              </div>
+            `}
+      </div>
+    `;
+  }
+
+  static override styles = [
+    sharedStyles,
+    css`
+      h3 {
+        margin: 0;
+        font-weight: 500;
+      }
+      .qr {
+        display: flex;
+        justify-content: center;
+        padding: 8px;
+        background: #fff;
+        border-radius: 12px;
+        align-self: center;
+      }
+      .error {
+        color: var(--error-color);
+      }
+    `,
+  ];
+}
+
+customElements.define("cb-pairing-card", CbPairingCard);
