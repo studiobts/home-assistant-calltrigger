@@ -1,4 +1,4 @@
-# App protocol (version 1)
+# App protocol (version 2)
 
 Contract between the integration and the mobile app. The app talks to Home
 Assistant over its standard WebSocket API, authenticated with the user's
@@ -14,7 +14,13 @@ OAuth tokens. All commands below are prefixed with `call_bridge/`.
 
 | Command | Fields | Result |
 |---|---|---|
-| `register_device` | `device_id`, `name`, `platform` (`android`/`ios`), `app_version`, `relay_token?`, `encryption_key` (base64), `license?` | `protocol_version`, `config_version`, `plan` |
+| `register_device` | `device_id`, `name`, `platform` (`android`/`ios`), `app_version`, `relay_token?`, `encryption_key` (base64), `license?`, `hardware?` | `protocol_version`, `config_version`, `plan` |
+
+`hardware` (since 0.6.0) describes the phone for the designer preview of the
+panel: `manufacturer`, `model` (Android `Build.MODEL`, matched against the
+phone catalog of the panel) and `screen` with `width_dp`, `height_dp` (portrait,
+whole screen), `density` and the system bar `insets` (`top`, `bottom`, `left`,
+`right`, dp).
 
 Without `relay_token` (no push service, relay unreachable) the device works
 but is never pushed: the panel shows it as "no push".
@@ -29,7 +35,15 @@ until an admin deletes it from the panel.
 | `get_config` | `device_id` | `protocol_version`, `config_version`, `device` (`id`, `name`, `plan`, `capabilities`), `definitions[]`, `settings` (since 0.5.0: `stream.hls_buffer_ms`, `stream.hls_live_offset_ms`, null for the player default; `stream.webrtc_port` `{enabled, host, port}`) |
 
 Definitions are reduced to what the app renders: triggers, conditions,
-targets and action sequences are never sent. Actions expose `requires_code`
+targets and action sequences are never sent. Screens (since 0.6.0) are
+`screens.{ringing,active}` with a `portrait` layout and a `landscape` one
+(`null`: the app arranges the portrait layout next to the controls). A layout
+has an optional `background` (`snapshot`, `stream` or `image`, with `dim`
+0-80 %) and three zones, `top`, `middle` and `bottom`, each a list of rows;
+a row has `valign` and 1-4 `columns`, each `null` (empty space) or an element
+with an optional `span` (1-3). Element fields and styles:
+`schema/call-definition.schema.json`. A button element carries its look
+(`icon`, `color`, `text_color`) and the id of its action (`action_id`). Actions expose `requires_code`
 when the app must ask for a code (e.g. alarm PIN). Action kinds: `script`,
 `acknowledge`, `hangup` (run by Home Assistant through `run_action`), `tel`
 and `url` (handled by the app).

@@ -116,23 +116,43 @@ The panel (admins only, version shown next to the title) has four tabs:
 A new call is created with a wizard; each step must be valid before the next
 one opens:
 
-1. **Call**: name, id, type, priority, stream preview options;
-2. **Activation**: triggers and conditions with the native automation
+1. **Type**: doorbell, gate, intrusion, fire... picks a ready starting
+   design (only when creating a call; the type is not saved);
+2. **Call**: name, id, priority, stream preview options;
+3. **Activation**: triggers and conditions with the native automation
    editors, or "only from automations";
-3. **Recipients & ring**: devices / users, timeout, cooldown, broadcast,
+4. **Recipients & ring**: devices / users, timeout, cooldown, broadcast,
    escalation;
-4. **Data**: snapshots, templates (checked by Home Assistant), active
-   entities;
-5. **Actions**: buttons; "Run Home Assistant actions" uses the native action
-   editor (the typed code is `{{ code }}`);
-6. **Screens**: rows and columns of elements for the ringing and the active
-   call screens, and an optional full-screen background (live stream,
-   snapshot or image) like a video call;
-7. **Summary**, then save.
+5. **Design**: the call screens in a visual designer (below);
+6. **Summary**: the data of the call, the problems still to fix and a preview
+   with real streams, then save.
 
 An existing call opens on the same steps, all available; saving checks them
 all and opens the first one with problems. Home Assistant validates triggers,
-conditions and actions again when saving.
+conditions, actions and screens again when saving.
+
+### Designer
+
+Blocks (live stream, snapshot, image, text, speech, entity, entity list,
+countdown, spacer, divider, button, background) are dragged into a phone or
+into the layers tree, or added with a click, and configured in their
+properties with the native Home Assistant fields. Each screen (ringing,
+active call) has three zones: top (under the call name), middle (centred in
+the free space) and bottom (above the answer buttons). A zone holds rows of
+1 to 4 columns; an empty column takes a dropped block. Landscape is automatic
+(the background full screen, the zones beside it) unless it is customised.
+Every change can be undone (Ctrl+Z, Ctrl+Shift+Z).
+
+The preview shows what the phone shows: live streams, camera pictures, entity
+states and templates come from Home Assistant. The phone is chosen among the
+paired phones (recognised from the model they report), the favourites and the
+catalog ("Others…", with search and filters; the star adds a favourite for
+every admin). The catalog is `frontend/src/designer/devices/catalog.json`:
+a new model is a new entry with its frame image in `devices/frames`.
+
+Texts, speeches, snapshots and filtered entity lists read their content
+when the call starts (data sources); buttons run their action. Both are
+created and removed with their blocks.
 
 Forms use the Home Assistant form elements (`ha-form`, `ha-selector`).
 Tested with Home Assistant 2026.2, 2026.8 and 2026.11.

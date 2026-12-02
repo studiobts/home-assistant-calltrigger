@@ -1,20 +1,14 @@
-// Step 1: name, id, type, priority and general options.
+// The call: name, id, priority and general options.
 
 import { html } from "lit";
 import { form, options, type FormData } from "../../components/form";
-import { CALL_TYPES, PRIORITIES } from "../../presets";
-import type { CallType } from "../../types";
+import { PRIORITIES } from "../../presets";
 import { slugify } from "../../utils";
 import { SectionBase } from "../section-base";
-
-const TYPE_OPTIONS = options(
-  (Object.keys(CALL_TYPES) as CallType[]).map((type) => [type, CALL_TYPES[type].label] as const),
-);
 
 const LABELS = {
   name: "Name",
   id: "Id",
-  type: "Type",
   priority: "Priority",
   enabled: "Enabled",
   preview_on_lock_screen: "Show the stream preview on the lock screen",
@@ -36,7 +30,6 @@ export class CbGeneralSection extends SectionBase {
     this.patch({
       name,
       id: idFollowsName ? slugify(name) : (value.id ?? ""),
-      type: value.type,
       priority: value.priority,
       enabled: value.enabled ?? false,
       options: {
@@ -52,7 +45,6 @@ export class CbGeneralSection extends SectionBase {
     const schema = [
       { name: "name", required: true, selector: { text: {} } },
       { name: "id", required: true, disabled: !this.isNew, selector: { text: {} } },
-      { name: "type", required: true, selector: { select: { mode: "dropdown", options: TYPE_OPTIONS } } },
       { name: "priority", required: true, selector: { select: { mode: "dropdown", options: options(PRIORITIES) } } },
       { name: "enabled", selector: { boolean: {} } },
       { name: "preview_on_lock_screen", selector: { boolean: {} } },
@@ -61,7 +53,6 @@ export class CbGeneralSection extends SectionBase {
     const data = {
       name: d.name,
       id: d.id,
-      type: d.type,
       priority: d.priority,
       enabled: d.enabled,
       preview_on_lock_screen: d.options.preview_on_lock_screen ?? true,

@@ -35,19 +35,6 @@ export interface PanelInfo {
   config: { version?: string };
 }
 
-export type CallType =
-  | "doorbell"
-  | "intrusion"
-  | "person"
-  | "fire"
-  | "gas"
-  | "flood"
-  | "sos"
-  | "gate"
-  | "fault"
-  | "delivery"
-  | "custom";
-
 export type Priority = "critical" | "high" | "normal";
 
 /** Home Assistant automation formats, edited with the native editors. */
@@ -75,19 +62,19 @@ export type DataSource =
 
 export type ActionKind = "script" | "acknowledge" | "hangup" | "tel" | "url";
 
+/** What a button does; created and edited by its button element. */
 export interface Action {
   id: string;
   kind: ActionKind;
   label: string;
-  icon?: string;
-  style?: "primary" | "secondary" | "danger";
   /** kind "script": Home Assistant action sequence. */
   sequence?: ActionStep[];
   /** The app asks for a code, available to the sequence as {{ code }}. */
   requires_code?: boolean;
   /** kind "tel" / "url": phone number or link. */
   target?: string;
-  visible_in?: ("ringing" | "active")[];
+  /** Screens where its button is (derived from the screens on every change). */
+  visible_in?: ScreenName[];
   require_confirm?: boolean;
   require_biometric?: boolean;
   close_call_after?: boolean;
@@ -107,67 +94,110 @@ export type ElementType =
   | "divider"
   | "button";
 
+export type Align = "left" | "center" | "right";
+export type TextSize = "s" | "m" | "l" | "xl";
+
 /** A screen element. Which fields apply depends on `type` (see schema). */
 export interface ScreenElement {
+  /** Set by the designer: selection and drag and drop. */
+  id: string;
   type: ElementType;
+  /** Width share in the row (1-3). */
+  span?: number;
   camera_entity?: string;
   muted?: boolean;
+  fit?: "contain" | "cover";
+  radius?: number;
+  /** Data source of the element (snapshot, text, tts, entity_list). */
   source?: string;
   image_entity?: string;
   url?: string;
+  /** Fixed text (text, tts), exclusive with `source`. */
   text?: string;
-  style?: "title" | "body" | "warning";
+  align?: Align;
+  size?: TextSize | number;
+  weight?: 400 | 500 | 700;
+  color?: string;
   entity_id?: string;
+  show_icon?: boolean;
   entity_ids?: string[];
   seconds?: number;
+  opacity?: number;
+  thickness?: number;
   action_id?: string;
+  icon?: string;
+  text_color?: string;
 }
 
-export interface Column {
-  span?: number;
-  element: ScreenElement;
-}
+/** An empty column, or the element it holds. */
+export type Cell = ScreenElement | null;
+
+export type VAlign = "top" | "center" | "bottom";
 
 export interface Row {
-  height?: number;
-  columns: Column[];
+  id: string;
+  valign: VAlign;
+  /** 1 to 4 columns. */
+  columns: Cell[];
 }
 
-/** Full-screen media behind a screen (fields as the element of the same type). */
+export type Zone = "top" | "middle" | "bottom";
+
+/** Full-screen media behind a layout, shown whole over a blurred copy. */
 export interface Background {
-  type: "stream" | "snapshot" | "image";
+  type: "snapshot" | "stream" | "image";
   camera_entity?: string;
   muted?: boolean;
   source?: string;
   image_entity?: string;
   url?: string;
+  /** Darkening, 0-80 %. */
+  dim?: number;
 }
 
-export interface Screen {
-  rows: Row[];
-  background?: Background;
+export interface Layout {
+  background?: Background | null;
+  zones: Record<Zone, Row[]>;
+}
+
+export interface ScreenLayouts {
+  portrait: Layout;
+  /** Null: the app arranges the portrait layout itself. */
+  landscape: Layout | null;
 }
 
 export type ScreenName = "ringing" | "active";
+export type Orientation = "portrait" | "landscape";
 
 export interface CallDefinition {
   id: string;
   name: string;
   enabled: boolean;
-  type: CallType;
   priority: Priority;
   triggers: Trigger[];
   conditions: Condition[];
   targets: Targets;
   ring: Ring;
   data_sources: DataSource[];
-  screens: Record<ScreenName, Screen>;
+  screens: Record<ScreenName, ScreenLayouts>;
   actions: Action[];
   options: {
     preview_on_lock_screen?: boolean;
     preview_stream_entity?: string;
     /** No triggers: the call is started only by automations (trigger_call). */
     automation_only?: boolean;
+  };
+}
+
+/** Manufacturer, model and screen metrics reported by a phone. */
+export interface Hardware {
+  manufacturer: string;
+  model: string;
+  screen: {
+    width_dp: number;
+    height_dp: number;
+    density: number;
+    insets: { top: number; bottom: number; left: number; right: number };
   };
 }
 
@@ -179,6 +209,7 @@ export interface Device {
   app_version: string;
   plan: string;
   capabilities: Record<string, unknown>;
+  hardware: Hardware | null;
   /** False when the phone could not register for push: it cannot ring. */
   push_ready: boolean;
   revoked: boolean;

@@ -8,7 +8,7 @@ DOMAIN: Final = "call_bridge"
 
 # Version of the protocol spoken between the integration and the mobile app.
 # Bump it on every breaking change of the WebSocket API or of the config schema.
-PROTOCOL_VERSION: Final = 1
+PROTOCOL_VERSION: Final = 2
 
 # Persistent storage (.storage/call_bridge).
 STORAGE_KEY: Final = DOMAIN

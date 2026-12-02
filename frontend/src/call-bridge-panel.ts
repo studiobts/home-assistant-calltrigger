@@ -120,7 +120,7 @@ export class CallBridgePanel extends LitElement {
               )}
             </nav>
           `}
-      <main @cb-changed=${() => this._load()}>
+      <main class=${this._editing ? "editing" : ""} @cb-changed=${() => this._load()}>
         ${this._error ? html`<div class="card error">${this._error}</div>` : nothing}
         ${this._renderContent()}
       </main>
@@ -227,6 +227,11 @@ export class CallBridgePanel extends LitElement {
         max-width: 1000px;
         margin: 0 auto;
         padding: 16px;
+      }
+
+      /* The designer uses the whole width. */
+      main.editing {
+        max-width: 1800px;
       }
 
       .error {

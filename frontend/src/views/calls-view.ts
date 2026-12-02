@@ -1,14 +1,13 @@
-// List of call definitions, creation from a type, quick actions.
+// List of call definitions, creation, quick actions.
 
 import { LitElement, css, html, nothing } from "lit";
 import { api } from "../api";
 import { iconButton } from "../components/fields";
 import { form } from "../components/form";
-import { CALL_TYPES } from "../presets";
-import { newDefinition } from "../presets";
+import { blankDefinition } from "../presets";
 import { sharedStyles } from "../styles";
-import type { CallDefinition, CallType, Device, HomeAssistant } from "../types";
-import { clone, slugify, uniqueId } from "../utils";
+import type { CallDefinition, Device, HomeAssistant } from "../types";
+import { clone, uniqueId } from "../utils";
 import { changed, showError } from "./events";
 
 export class CbCallsView extends LitElement {
@@ -16,7 +15,6 @@ export class CbCallsView extends LitElement {
     hass: { attribute: false },
     definitions: { attribute: false },
     devices: { attribute: false },
-    _picking: { state: true },
     _testing: { state: true },
     _testDevice: { state: true },
   };
@@ -24,15 +22,9 @@ export class CbCallsView extends LitElement {
   declare hass: HomeAssistant;
   declare definitions: CallDefinition[];
   declare devices: Device[];
-  declare _picking: boolean;
   /** Definition whose test call form is open. */
   declare _testing: string | undefined;
   declare _testDevice: string | undefined;
-
-  constructor() {
-    super();
-    this._picking = false;
-  }
 
   private _ids(): string[] {
     return this.definitions.map((d) => d.id);
@@ -44,10 +36,8 @@ export class CbCallsView extends LitElement {
     );
   }
 
-  private _create(type: CallType): void {
-    this._picking = false;
-    const id = uniqueId(slugify(CALL_TYPES[type].label), this._ids());
-    this._edit(newDefinition(type, id), true);
+  private _create(): void {
+    this._edit(blankDefinition(uniqueId("call", this._ids())), true);
   }
 
   private _duplicate(definition: CallDefinition): void {
@@ -118,40 +108,20 @@ export class CbCallsView extends LitElement {
       <div class="stack">
         <div class="spread">
           <h2>Calls</h2>
-          <button class="primary" @click=${() => (this._picking = !this._picking)}>
+          <button class="primary" @click=${this._create}>
             <ha-icon icon="mdi:plus"></ha-icon>New call
           </button>
         </div>
-
-        ${this._picking
-          ? html`
-              <div class="card stack">
-                <h3>Choose a type</h3>
-                <p class="hint">The type fills in a starting configuration; everything stays editable.</p>
-                <div class="types">
-                  ${(Object.keys(CALL_TYPES) as CallType[]).map(
-                    (type) => html`
-                      <button class="type" @click=${() => this._create(type)}>
-                        <ha-icon icon=${CALL_TYPES[type].icon}></ha-icon>
-                        ${CALL_TYPES[type].label}
-                      </button>
-                    `,
-                  )}
-                </div>
-              </div>
-            `
-          : nothing}
 
         ${this.definitions.length === 0
           ? html`<div class="card muted">No calls yet. Create the first one with "New call".</div>`
           : this.definitions.map(
               (definition) => html`
                 <div class="card call ${definition.enabled ? "" : "disabled"}">
-                  <ha-icon class="type-icon" icon=${CALL_TYPES[definition.type]?.icon ?? "mdi:phone-ring"}></ha-icon>
+                  <ha-icon class="type-icon" icon="mdi:phone-ring"></ha-icon>
                   <div class="info">
                     <div class="name">${definition.name}</div>
                     <div class="muted">
-                      ${CALL_TYPES[definition.type]?.label ?? definition.type} ·
                       ${definition.triggers.length} trigger(s) ·
                       <code>${definition.id}</code>
                     </div>

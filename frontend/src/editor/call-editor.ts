@@ -1,29 +1,31 @@
 // Call editor, as a wizard.
-// - New call: steps in order; "Next" is allowed only when the step is valid.
+// - New call: steps in order (the Type step first); "Next" is allowed only
+//   when the step is valid.
 // - Existing call: every step can be opened; "Save" checks all the steps and
 //   opens the first one with problems.
 
 import { LitElement, css, html, type PropertyValues } from "lit";
 import { api } from "../api";
-import { CALL_TYPES } from "../presets";
+import "../designer/designer";
+import type { PhoneModel } from "../designer/devices/devices.ts";
+import { defaultPhone, resolvePhone } from "../designer/phone-picker";
+import { applyType, CALL_TYPES, type CallType } from "../presets";
 import { sharedStyles } from "../styles";
 import type { CallDefinition, Device, HaUser, HomeAssistant } from "../types";
-import "./sections/actions-section";
+import { slugify, uniqueId } from "../utils";
 import "./sections/activation-section";
-import "./sections/data-section";
 import "./sections/general-section";
 import "./sections/recipients-section";
-import "./sections/screens-section";
 import "./sections/summary-section";
+import "./sections/type-section";
 import { validateStep, type StepId } from "./validation";
 
-const STEPS: readonly (readonly [StepId, string])[] = [
+const ALL_STEPS: readonly (readonly [StepId, string])[] = [
+  ["type", "Type"],
   ["general", "Call"],
   ["activation", "Activation"],
   ["recipients", "Recipients & ring"],
-  ["data", "Data"],
-  ["actions", "Actions"],
-  ["screens", "Screens"],
+  ["design", "Design"],
   ["summary", "Summary"],
 ];
 
@@ -42,6 +44,9 @@ export class CbCallEditor extends LitElement {
     _dirty: { state: true },
     _busy: { state: true },
     _error: { state: true },
+    _type: { state: true },
+    _phone: { state: true },
+    _model: { state: true },
   };
 
   declare hass: HomeAssistant;
@@ -60,6 +65,11 @@ export class CbCallEditor extends LitElement {
   declare _dirty: boolean;
   declare _busy: boolean;
   declare _error: string | undefined;
+  /** Type picked for a new call (not saved). */
+  declare _type: CallType | undefined;
+  /** Phone of the previews (designer and summary). */
+  declare _phone: string;
+  declare _model: PhoneModel;
 
   constructor() {
     super();
@@ -80,9 +90,42 @@ export class CbCallEditor extends LitElement {
       this._draft = this.definition;
       this._dirty = false;
       this._step = 0;
-      this._reached = this.isNew ? 0 : STEPS.length - 1;
+      this._reached = this.isNew ? 0 : this._steps.length - 1;
       this._problems = {};
+      this._type = undefined;
     }
+    if (!this._phone && this.devices) {
+      this._phone = defaultPhone(this.devices);
+      this._model = resolvePhone(this._phone, this.devices, []);
+    }
+  }
+
+  /** The Type step exists only while creating a call. */
+  private get _steps(): readonly (readonly [StepId, string])[] {
+    return this.isNew ? ALL_STEPS : ALL_STEPS.slice(1);
+  }
+
+  private _onType(e: CustomEvent<CallType>): void {
+    const draft = this._draft;
+    const next = applyType(draft, e.detail, this._type);
+    // The id follows the name while it was not edited.
+    if (draft.id === slugify(draft.name) || !draft.name) {
+      next.id = uniqueId(slugify(next.name), this.definitions.map((d) => d.id));
+    }
+    this._type = e.detail;
+    this._draft = next;
+    this._dirty = true;
+    this._problems = {};
+  }
+
+  private _onPhone(e: CustomEvent<{ value: string; model: PhoneModel }>): void {
+    this._phone = e.detail.value;
+    this._model = e.detail.model;
+  }
+
+  private _goToStep(e: CustomEvent<StepId>): void {
+    const index = this._steps.findIndex(([id]) => id === e.detail);
+    if (index >= 0) this._step = index;
   }
 
   private _onChange(e: CustomEvent<CallDefinition>): void {
@@ -90,13 +133,13 @@ export class CbCallEditor extends LitElement {
     this._dirty = true;
     this._error = undefined;
     // Problems are checked again when the user moves on.
-    const step = STEPS[this._step][0];
+    const step = this._steps[this._step][0];
     if (this._problems[step]) this._problems = { ...this._problems, [step]: undefined };
   }
 
   /** Check one step; store and return its problems. */
   private async _check(index: number): Promise<string[]> {
-    const step = STEPS[index][0];
+    const step = this._steps[index][0];
     const problems = await validateStep(step, this.hass, this._draft, this.definitions, this.isNew);
     this._problems = { ...this._problems, [step]: problems.length ? problems : undefined };
     return problems;
@@ -115,10 +158,24 @@ export class CbCallEditor extends LitElement {
 
   private _next(): Promise<void> {
     return this._run(async () => {
+      if (this._steps[this._step][0] === "type" && !this._type) {
+        this._problems = { ...this._problems, type: ["Choose a type."] };
+        return;
+      }
       if ((await this._check(this._step)).length) return;
       this._step += 1;
       this._reached = Math.max(this._reached, this._step);
+      // The summary lists what is still to fix in every step.
+      if (this._steps[this._step][0] === "summary") await this._checkAll();
     });
+  }
+
+  private async _checkAll(): Promise<number> {
+    let first = -1;
+    for (let i = 0; i < this._steps.length; i++) {
+      if ((await this._check(i)).length && first < 0) first = i;
+    }
+    return first;
   }
 
   private _goTo(index: number): void {
@@ -127,11 +184,10 @@ export class CbCallEditor extends LitElement {
 
   private _save(): Promise<void> {
     return this._run(async () => {
-      for (let i = 0; i < STEPS.length; i++) {
-        if ((await this._check(i)).length) {
-          this._step = i;
-          return;
-        }
+      const first = await this._checkAll();
+      if (first >= 0) {
+        this._step = first;
+        return;
       }
       // Home Assistant validates again what it has to run.
       await api.saveDefinition(this.hass, this._draft);
@@ -148,42 +204,57 @@ export class CbCallEditor extends LitElement {
   }
 
   protected override render() {
-    const type = CALL_TYPES[this._draft.type];
-    const [step] = STEPS[this._step];
-    const problems = this._problems[step];
-    const last = this._step === STEPS.length - 1;
+    const steps = this._steps;
+    const [step] = steps[this._step];
+    const problems = step === "summary" ? undefined : this._problems[step];
+    const last = this._step === steps.length - 1;
+    const wide = step === "design" || step === "summary";
     return html`
-      <div class="stack" @cb-definition-changed=${this._onChange}>
+      <div
+        class="editor ${wide ? "wide" : ""}"
+        @cb-definition-changed=${this._onChange}
+        @cb-type-picked=${this._onType}
+        @cb-phone-change=${this._onPhone}
+        @cb-go-to=${this._goToStep}
+      >
         <div class="spread header">
           <div class="title">
-            <ha-icon icon=${type?.icon ?? "mdi:phone-ring"}></ha-icon>
+            <ha-icon icon=${this._type ? CALL_TYPES[this._type].icon : "mdi:phone-ring"}></ha-icon>
             <h2>${this.isNew ? "New call" : this._draft.name}</h2>
           </div>
+          <ol class="steps">
+            ${steps.map(
+              ([id, label], index) => html`
+                <li>
+                  <button
+                    class="step ${index === this._step ? "current" : ""} ${this._problems[id] ? "invalid" : ""}"
+                    aria-current=${index === this._step ? "step" : "false"}
+                    ?disabled=${index > this._reached}
+                    @click=${() => this._goTo(index)}
+                  >
+                    <span class="number">${index + 1}</span>${label}
+                  </button>
+                </li>
+              `,
+            )}
+          </ol>
           <div class="row">
             <button @click=${this._cancel}>Cancel</button>
-            ${this.isNew ? "" : html`<button class="primary" ?disabled=${this._busy} @click=${this._save}>Save</button>`}
+            <button ?disabled=${this._step === 0} @click=${() => (this._step -= 1)}>
+              <ha-icon icon="mdi:arrow-left"></ha-icon>Back
+            </button>
+            ${last
+              ? html`<button class="primary" ?disabled=${this._busy} @click=${this._save}>Save</button>`
+              : html`<button class="primary" ?disabled=${this._busy} @click=${this._next}>
+                  Next: ${steps[this._step + 1][1]}<ha-icon icon="mdi:arrow-right"></ha-icon>
+                </button>`}
+            ${this.isNew || last ? "" : html`<button class="primary" ?disabled=${this._busy} @click=${this._save}>Save</button>`}
           </div>
         </div>
 
-        <ol class="steps">
-          ${STEPS.map(
-            ([id, label], index) => html`
-              <li>
-                <button
-                  class="step ${index === this._step ? "current" : ""} ${this._problems[id] ? "invalid" : ""}"
-                  ?disabled=${index > this._reached}
-                  @click=${() => this._goTo(index)}
-                >
-                  <span class="number">${index + 1}</span>${label}
-                </button>
-              </li>
-            `,
-          )}
-        </ol>
-
-        ${this._error ? html`<div class="card error">${this._error}</div>` : ""}
+        ${this._error ? html`<div class="card error" role="alert">${this._error}</div>` : ""}
         ${problems
-          ? html`<div class="card problems">
+          ? html`<div class="card problems" role="alert">
               <strong>Fix these before going on:</strong>
               <ul>
                 ${problems.map((problem) => html`<li>${problem}</li>`)}
@@ -191,18 +262,7 @@ export class CbCallEditor extends LitElement {
             </div>`
           : ""}
 
-        <div class="card">${this._renderStep(step)}</div>
-
-        <div class="spread">
-          <button ?disabled=${this._step === 0} @click=${() => (this._step -= 1)}>
-            <ha-icon icon="mdi:arrow-left"></ha-icon>Back
-          </button>
-          ${last
-            ? html`<button class="primary" ?disabled=${this._busy} @click=${this._save}>Save</button>`
-            : html`<button class="primary" ?disabled=${this._busy} @click=${this._next}>
-                Next<ha-icon icon="mdi:arrow-right"></ha-icon>
-              </button>`}
-        </div>
+        <div class="body ${wide ? "" : "card"}">${this._renderStep(step)}</div>
       </div>
     `;
   }
@@ -210,26 +270,46 @@ export class CbCallEditor extends LitElement {
   private _renderStep(step: StepId) {
     const d = this._draft;
     switch (step) {
+      case "type":
+        return html`<cb-type-section .hass=${this.hass} .definition=${d} .devices=${this.devices} .users=${this.users} .type=${this._type}></cb-type-section>`;
       case "general":
         return html`<cb-general-section .hass=${this.hass} .definition=${d} .devices=${this.devices} .users=${this.users} .isNew=${this.isNew}></cb-general-section>`;
       case "activation":
         return html`<cb-activation-section .hass=${this.hass} .definition=${d} .devices=${this.devices} .users=${this.users}></cb-activation-section>`;
       case "recipients":
         return html`<cb-recipients-section .hass=${this.hass} .definition=${d} .devices=${this.devices} .users=${this.users}></cb-recipients-section>`;
-      case "data":
-        return html`<cb-data-section .hass=${this.hass} .definition=${d} .devices=${this.devices} .users=${this.users}></cb-data-section>`;
-      case "actions":
-        return html`<cb-actions-section .hass=${this.hass} .definition=${d} .devices=${this.devices} .users=${this.users}></cb-actions-section>`;
-      case "screens":
-        return html`<cb-screens-section .hass=${this.hass} .definition=${d} .devices=${this.devices} .users=${this.users}></cb-screens-section>`;
+      case "design":
+        return html`<cb-designer .hass=${this.hass} .definition=${d} .devices=${this.devices} .model=${this._model} .phone=${this._phone}></cb-designer>`;
       case "summary":
-        return html`<cb-summary-section .hass=${this.hass} .definition=${d} .devices=${this.devices} .users=${this.users}></cb-summary-section>`;
+        return html`<cb-summary-section
+          .hass=${this.hass}
+          .definition=${d}
+          .devices=${this.devices}
+          .users=${this.users}
+          .problems=${this._problems}
+          .model=${this._model}
+          .phone=${this._phone}
+        ></cb-summary-section>`;
     }
   }
 
   static override styles = [
     sharedStyles,
     css`
+      .editor {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      /* Designer and summary: the editor fills the window, each column scrolls. */
+      .editor.wide {
+        height: calc(100vh - var(--header-height, 56px) - 40px);
+        min-height: 560px;
+      }
+      .editor.wide .body {
+        flex: 1;
+        min-height: 0;
+      }
       .header {
         flex-wrap: wrap;
       }

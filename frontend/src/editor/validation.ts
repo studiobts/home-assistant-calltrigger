@@ -3,9 +3,12 @@
 // Triggers, conditions, actions and templates are checked by Home Assistant
 // itself, so its own error messages are shown.
 
+import { actionOf, blockInfo, layoutsOf, sourceOf } from "../designer/blocks.ts";
+import { ZONES } from "../designer/model.ts";
+import { ZONE_LABELS } from "../designer/preview";
 import type { Background, CallDefinition, HomeAssistant, ScreenElement } from "../types";
 
-export type StepId = "general" | "activation" | "recipients" | "data" | "actions" | "screens" | "summary";
+export type StepId = "type" | "general" | "activation" | "recipients" | "design" | "summary";
 
 const ID_PATTERN = /^[a-z0-9_]+$/;
 const PHONE_PATTERN = /^\+?[0-9 ()-]{2,20}$/;
@@ -73,90 +76,63 @@ const recipients = (d: CallDefinition): Problems => {
   ];
 };
 
-const data = async (hass: HomeAssistant, d: CallDefinition): Promise<Problems> => {
-  const problems: Problems = [];
-  const ids = d.data_sources.map((s) => s.id);
-  d.data_sources.forEach((source, i) => {
-    const name = source.id || `#${i + 1}`;
-    if (!ID_PATTERN.test(source.id)) problems.push(`Data ${name}: the id may only contain lowercase letters, digits and _.`);
-    if (ids.indexOf(source.id) !== i) problems.push(`Data ${name}: the id is used twice.`);
-    if (source.kind === "snapshot" && !source.entity_id) problems.push(`Data ${name}: choose the camera.`);
-    if (source.kind === "active_entities" && !source.entity_ids.length) problems.push(`Data ${name}: choose the entities.`);
-    if (source.kind === "active_entities" && !source.state) problems.push(`Data ${name}: enter the active state.`);
-    if (source.kind === "template" && !source.template.trim()) problems.push(`Data ${name}: enter the template.`);
-  });
-  const templates = d.data_sources.filter((s) => s.kind === "template" && s.template.trim());
-  const errors = await Promise.all(
-    templates.map((s) => (s.kind === "template" ? templateError(hass, s.template) : undefined)),
-  );
-  errors.forEach((error, i) => {
-    // Variables passed by trigger_call are unknown here: only real errors count.
-    if (error) problems.push(`Data ${templates[i].id}: ${error}`);
-  });
-  return problems;
-};
-
-const actions = async (hass: HomeAssistant, d: CallDefinition): Promise<Problems> => {
-  const problems: Problems = [];
-  const ids = d.actions.map((a) => a.id);
-  for (const [i, action] of d.actions.entries()) {
-    const name = action.label || `#${i + 1}`;
-    if (!action.label.trim()) problems.push(`Action #${i + 1}: enter a label.`);
-    if (!ID_PATTERN.test(action.id)) problems.push(`Action ${name}: the id may only contain lowercase letters, digits and _.`);
-    if (ids.indexOf(action.id) !== i) problems.push(`Action ${name}: the id is used twice.`);
-    if (!action.visible_in?.length) problems.push(`Action ${name}: choose the screens where it is shown.`);
-    if (action.kind === "tel" && !PHONE_PATTERN.test(action.target ?? "")) problems.push(`Action ${name}: enter a valid phone number.`);
-    if (action.kind === "url" && !/^https?:\/\/\S+$/.test(action.target ?? "")) problems.push(`Action ${name}: enter a link starting with http:// or https://.`);
-    if (action.kind === "script") {
-      if (!action.sequence?.length) {
-        problems.push(`Action ${name}: add at least one Home Assistant action.`);
-      } else {
-        const result = await validateConfig(hass, { actions: action.sequence });
-        if (!result.actions.valid) problems.push(`Action ${name}: ${result.actions.error}`);
-      }
-    }
-  }
-  return problems;
-};
-
-/** Problem of one screen element, or null if it is complete. */
-const elementProblem = (element: ScreenElement | Background, d: CallDefinition): string | null => {
-  const source = (kind: string) => d.data_sources.find((s) => s.id === element.source && s.kind === kind);
-  switch (element.type) {
+/** Problem of one block or background, or null if it is complete. */
+const blockProblem = (e: ScreenElement | Background, d: CallDefinition): string | null => {
+  const source = sourceOf(d, e);
+  switch (e.type) {
     case "stream":
-      return element.camera_entity ? null : "choose the camera of the stream";
+      return e.camera_entity ? null : "choose the camera";
     case "snapshot":
-      return source("snapshot") ? null : "choose the snapshot data source";
+      return source?.kind === "snapshot" && source.entity_id ? null : "choose the camera";
     case "image":
-      return element.image_entity || element.url ? null : "choose an image entity or enter an image URL";
+      return e.image_entity || e.url ? null : "choose an image entity or enter an image address";
     case "text":
     case "tts":
-      return source("template") || element.text?.trim() ? null : "choose a data source or enter a text";
+      return (source?.kind === "template" ? source.template : e.text)?.trim() ? null : "enter the text";
     case "entity":
-      return element.entity_id ? null : "choose the entity";
+      return e.entity_id ? null : "choose the entity";
     case "entity_list":
-      return source("active_entities") || element.entity_ids?.length ? null : "choose a data source or the entities";
+      return (source?.kind === "active_entities" ? source.entity_ids : e.entity_ids)?.length ? null : "choose the entities";
     case "countdown":
-      return (element.seconds ?? 0) > 0 ? null : "enter the seconds";
-    case "button":
-      return d.actions.some((a) => a.id === element.action_id) ? null : "choose an existing action";
+      return (e.seconds ?? 0) > 0 ? null : "enter the seconds";
+    case "button": {
+      const action = actionOf(d, e);
+      if (!action?.label.trim()) return "enter the label";
+      if (action.kind === "script" && !action.sequence?.length) return "add at least one Home Assistant action";
+      if (action.kind === "tel" && !PHONE_PATTERN.test(action.target ?? "")) return "enter a valid phone number";
+      if (action.kind === "url" && !/^https?:\/\/\S+$/.test(action.target ?? "")) return "enter an address starting with http:// or https://";
+      return null;
+    }
     default:
       return null;
   }
 };
 
-const screens = (d: CallDefinition): Problems => {
+const design = async (hass: HomeAssistant, d: CallDefinition): Promise<Problems> => {
   const problems: Problems = [];
-  for (const [screen, label] of [["ringing", "Ringing"], ["active", "Active call"]] as const) {
-    const background = d.screens[screen]?.background;
-    const backgroundProblem = background ? elementProblem(background, d) : null;
-    if (backgroundProblem) problems.push(`${label}, background: ${backgroundProblem}.`);
-    (d.screens[screen]?.rows ?? []).forEach((row, r) =>
-      row.columns.forEach((column, c) => {
-        const problem = elementProblem(column.element, d);
-        if (problem) problems.push(`${label}, row ${r + 1}, column ${c + 1}: ${problem}.`);
-      }),
-    );
+  for (const [screen, screenLabel] of [["ringing", "Ringing"], ["active", "Active call"]] as const) {
+    for (const layout of layoutsOf(d.screens[screen])) {
+      const where = `${screenLabel}${layout === d.screens[screen].landscape ? " (landscape)" : ""}`;
+      const background = layout.background ? blockProblem(layout.background, d) : null;
+      if (background) problems.push(`${where}, background: ${background}.`);
+      for (const zone of ZONES) {
+        layout.zones[zone].forEach((row, r) =>
+          row.columns.forEach((cell) => {
+            const problem = cell && blockProblem(cell, d);
+            if (problem) problems.push(`${where}, ${ZONE_LABELS[zone].toLowerCase()} zone, row ${r + 1}, ${blockInfo(cell.type).label}: ${problem}.`);
+          }),
+        );
+      }
+    }
+  }
+  const templates = d.data_sources.filter((s) => s.kind === "template" && s.template.trim());
+  const errors = await Promise.all(templates.map((s) => (s.kind === "template" ? templateError(hass, s.template) : undefined)));
+  // Variables passed by trigger_call are unknown here: only real errors count.
+  errors.forEach((error, i) => error && problems.push(`Template "${templates[i].kind === "template" ? templates[i].template : ""}": ${error}`));
+  for (const action of d.actions) {
+    if (action.kind !== "script" || !action.sequence?.length) continue;
+    const result = await validateConfig(hass, { actions: action.sequence });
+    if (!result.actions.valid) problems.push(`Button ${action.label}: ${result.actions.error}`);
   }
   return problems;
 };
@@ -176,12 +152,9 @@ export const validateStep = async (
       return activation(hass, d);
     case "recipients":
       return recipients(d);
-    case "data":
-      return data(hass, d);
-    case "actions":
-      return actions(hass, d);
-    case "screens":
-      return screens(d);
+    case "design":
+      return design(hass, d);
+    case "type":
     case "summary":
       return [];
   }
