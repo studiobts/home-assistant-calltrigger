@@ -1,6 +1,6 @@
 # Call screen designer
 
-Status: draft for approval, 2026-12-02. Prototype validated with the owner:
+Status: draft for approval, 2026-12-02 (revised with the owner's answers). Prototype validated with the owner:
 https://claude.ai/artifact/CNLDk7yugRQzh3vSkJ1ETG
 
 ## Intent
@@ -51,6 +51,10 @@ the phone shows.
 
 - Code, comments and file names in English; code as simple as possible; no
   fallback mechanisms (a Home Assistant change gets a specific fix).
+- Active development, not production: no data migrations and no backward
+  compatibility. Only the code the new behaviour needs; integration and app
+  are always updated together. The owner clears his development instance by
+  hand.
 - Minimum Home Assistant 2026.2; tested on 2026.2, 2026.8 and 2026.11.
 - Panel: Lit + TypeScript, `ha-form` / `ha-selector`, editor-owned draft
   (`_draft`) so state updates never reset the editor.
@@ -85,7 +89,8 @@ as drop targets and a layers panel.
   and Actions steps disappear: data sources and actions are created by the
   blocks that use them. In the designer the steps stay visible with
   "Next: Summary".
-- Each call type has a starting design (doorbell, intrusion, custom).
+- The type only picks a ready starting design (doorbell, intrusion, custom,
+  ...): nothing else. The Type step appears only when creating a call.
 - Layers panel as its own column right of the properties; drag and drop there
   too, with a translucent placeholder where the item lands: inside a row a new
   column (never a replacement), in a zone or between rows a new row created
@@ -156,17 +161,13 @@ does not change. The designer owns them:
 - deleting the block deletes what it owns; data sources and actions no block
   uses are removed on save.
 
-Storage migration (integration store version 1 → 2): existing screens become
-the portrait layout with all their rows in the middle zone (today rows are
-centred vertically, so the look is kept), landscape null. Panel and app read
-only the new format. Protocol version 1 → 2: integration and app are updated
-together (development phase).
+No migration and no compatibility: the store, the panel and the app know only
+the new format; existing development data is cleared by hand.
 
 ## Integration
 
-- Store migration and schema (`schema/call-definition.schema.json`) for the
-  model above; validation of the new structure (column count 1-4, spans,
-  zones).
+- Schema (`schema/call-definition.schema.json`) and validation of the new
+  structure (zones, column count 1-4, spans) replace the old ones.
 - `streams.py` (cameras started with the call) and the app definition sent to
   phones follow the new paths (backgrounds and stream elements in every zone of
   both layouts).
@@ -174,14 +175,14 @@ together (development phase).
 
 ## Panel
 
-- Wizard reorganised as above; the Type step appears when creating a call (in
-  edit mode the type is shown in the summary only: changing it would replace
-  the design).
+- Wizard reorganised as above; the Type step appears only when creating a
+  call and only fills the starting design.
 - Designer: four columns (blocks, phone, properties, layers) under the steps
   bar; undo / redo; phone catalog (Galaxy A56, Galaxy S25, Pixel 9, compact
   Android, iPhone 16, iPhone SE) with size in dp, cut-out and system bars.
-- Drag and drop with SortableJS (bundled): nested lists, placeholder, touch
-  support; the same library for the phone and the layers panel.
+- Drag and drop with SortableJS, bundled in the panel (the builder's call,
+  as the best fit): nested lists, placeholder, touch support; the same library
+  for the phone and the layers panel.
 - Properties with `ha-form` / `ha-selector`: `entity` (domain `camera` for
   streams and snapshots, `image` for images, any for entities), `template`,
   `action` (button sequences), `icon`, `number`, `select`, `boolean`,
@@ -204,6 +205,15 @@ together (development phase).
   full screen, zones in a side column, controls at the side).
 - The rotation setting and the background behaviour stay as they are.
 
+## Open question
+
+- Today the free plan gates calls by type (`call_types.*` capabilities: e.g.
+  intrusion, fire, gas are Pro). If the type is only a starting design and is
+  not saved, that gate goes. To decide: drop the type field and the
+  `call_types.*` capabilities (the plan limits stay: number of calls, actions
+  per call, live stream background), or keep the type saved only for the
+  plan.
+
 ## Left to the builder
 
 - Component split inside the panel and the app, file names (by feature).
@@ -215,7 +225,7 @@ together (development phase).
 
 ## Phases
 
-1. Integration: model, migration, validation, schema, `streams.py`, tests.
+1. Integration: model, validation, schema, `streams.py`, tests.
 2. Panel: wizard reorganisation and designer (phone, zones, properties with
    native fields, layers, drag and drop, real previews), summary.
 3. App: renderer of the new model, landscape layouts, styles.
