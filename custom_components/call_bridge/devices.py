@@ -12,7 +12,6 @@ from homeassistant.util import dt as dt_util
 from .const import CONFIG_PUSH_DELAY, PUSH_CONFIG_UPDATED
 from .models import CallDefinition, Device, TargetsConfig
 from .relay import RelayClient
-from .security.license import verify_license
 from .store import CallBridgeStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -57,7 +56,7 @@ class DeviceManager:
         app_version: str,
         relay_token: str,
         encryption_key: str,
-        license_token: str | None,
+        plan: str,
         hardware: dict[str, Any] | None,
     ) -> Device:
         """Create or update a device on behalf of ``user_id``.
@@ -67,7 +66,6 @@ class DeviceManager:
         """
         now = dt_util.utcnow().isoformat()
         previous = self._store.devices.get(device_id)
-        verified = verify_license(license_token, relay_token)
         device = Device(
             id=device_id,
             user_id=user_id,
@@ -77,9 +75,7 @@ class DeviceManager:
             app_version=app_version,
             relay_token=relay_token,
             encryption_key=encryption_key,
-            license=license_token,
-            plan=verified.plan,
-            capabilities=verified.capabilities,
+            plan=plan,
             hardware=hardware,
             registered_at=previous.registered_at if previous else now,
             last_seen=now,

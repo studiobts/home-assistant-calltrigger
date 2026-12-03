@@ -4,6 +4,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { api } from "../api";
 import { iconButton } from "../components/fields";
 import { form } from "../components/form";
+import { FREE_CALLS } from "../plans";
 import { blankDefinition } from "../presets";
 import { sharedStyles } from "../styles";
 import type { CallDefinition, Device, HomeAssistant } from "../types";
@@ -113,6 +114,12 @@ export class CbCallsView extends LitElement {
           </button>
         </div>
 
+        ${this.definitions.length > FREE_CALLS && activeDevices.some((d) => d.plan === "free")
+          ? html`<div class="card muted">
+              Free phones receive only the first ${FREE_CALLS} calls they see with their design: the others ring
+              with the basic screen. Pro phones receive every call.
+            </div>`
+          : nothing}
         ${this.definitions.length === 0
           ? html`<div class="card muted">No calls yet. Create the first one with "New call".</div>`
           : this.definitions.map(

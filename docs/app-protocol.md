@@ -22,15 +22,23 @@ has no external address (or Home Assistant Cloud).
 
 Then, with the token:
 
-1. The app gets a `relay_token` from the relay (`POST /register`).
-2. The app generates a random `device_id` (16-64 chars, `[A-Za-z0-9_-]`) and
+1. The app gets a `relay_token` and its plan from the relay (`POST /register`).
+2. The app asks `get_home` and reserves a place for the phone in that home at
+   the relay (`POST /slots/reserve`, see the app's `docs/free-plan.md`): when
+   the home is full it does not register.
+3. The app generates a random `device_id` (16-64 chars, `[A-Za-z0-9_-]`) and
    a 32-byte AES key, both kept in secure storage.
-3. The app sends `register_device`. It can send it again at any time to
-   refresh the relay token or the license.
+4. The app sends `register_device`. It sends it again at every start, to
+   refresh the relay token and the plan.
 
 | Command | Fields | Result |
 |---|---|---|
-| `register_device` | `device_id`, `name`, `platform` (`android`/`ios`), `app_version`, `relay_token?`, `encryption_key` (base64), `license?`, `hardware?` | `protocol_version`, `config_version`, `plan` |
+| `get_home` | | `home_id` (Home Assistant instance id), `home_name` |
+| `register_device` | `device_id`, `name`, `platform` (`android`/`ios`), `app_version`, `relay_token?`, `encryption_key` (base64), `plan` (`free`, `trial`, `pro`), `hardware?` | `protocol_version`, `config_version` |
+
+The plan is decided by the app and the relay; the integration only shows it
+in the panel. Deleting a device in the panel frees its place at the relay
+(`POST /slots/release`).
 
 `hardware` (since 0.6.0) describes the phone for the designer preview of the
 panel: `manufacturer`, `model` (Android `Build.MODEL`, matched against the
@@ -48,7 +56,7 @@ until an admin deletes it from the panel.
 
 | Command | Fields | Result |
 |---|---|---|
-| `get_config` | `device_id` | `protocol_version`, `config_version`, `home_name` (the Home Assistant location name, since 0.6.0), `device` (`id`, `name`, `plan`, `capabilities`), `definitions[]`, `settings` (since 0.5.0: `stream.hls_buffer_ms`, `stream.hls_live_offset_ms`, null for the player default; `stream.webrtc_port` `{enabled, host, port}`) |
+| `get_config` | `device_id` | `protocol_version`, `config_version`, `home_name` (the Home Assistant location name, since 0.6.0), `device` (`id`, `name`, `plan`), `definitions[]`, `settings` (since 0.5.0: `stream.hls_buffer_ms`, `stream.hls_live_offset_ms`, null for the player default; `stream.webrtc_port` `{enabled, host, port}`) |
 
 Definitions are reduced to what the app renders: triggers, conditions,
 targets and action sequences are never sent. Screens (since 0.6.0) are
@@ -75,8 +83,8 @@ aad     = "call_bridge:v1:<kind>"
 
 | Kind | Payload |
 |---|---|
-| `incoming_call` | `call_id`, `definition_id`, `config_version`, `priority`, `texts?` (rendered templates, when small) |
-| `call_cancelled` | `call_id`, `state` (`answered` elsewhere, `missed`, `declined`, `cancelled`, `ended`) |
+| `incoming_call` | `call_id`, `definition_id`, `config_version`, `priority`, `texts?` (rendered templates, when small), `escalation?` (`true` when the call reaches the escalation targets: Free phones do not ring) |
+| `call_cancelled` | `call_id`, `state` (`answered` elsewhere, `missed`, `declined`, `cancelled`, `ended`), `broadcast?` (`true` when answered on a call that keeps ringing on the other phones: Pro phones keep ringing, Free phones stop) |
 | `config_updated` | `config_version` |
 
 ## Calls

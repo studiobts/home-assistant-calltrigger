@@ -76,10 +76,8 @@ class Device:
     relay_token: str
     # Base64 AES-256 key used to encrypt push payloads for this device.
     encryption_key: str
-    # Signed license as received from the app, and its verified content.
-    license: str | None = None
-    plan: str = "unverified"
-    capabilities: dict[str, Any] = field(default_factory=dict)
+    # Plan reported by the app at every registration (free, trial, pro).
+    plan: str = "free"
     # Manufacturer, model and screen metrics reported by the app, used by the
     # designer to preview the phone (see app-protocol.md).
     hardware: dict[str, Any] | None = None
@@ -94,7 +92,7 @@ class Device:
     def as_public_dict(self) -> dict[str, Any]:
         """Serialize for the panel, without secrets."""
         data = self.as_dict()
-        for secret in ("relay_token", "encryption_key", "license"):
+        for secret in ("relay_token", "encryption_key"):
             data.pop(secret)
         data["push_ready"] = bool(self.relay_token)
         return data

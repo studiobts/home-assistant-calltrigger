@@ -3,6 +3,7 @@
 // and the data source or action the element owns.
 
 import type { FieldSchema, FormData } from "../components/form";
+import { STREAM_PRO_NOTE, TTS_PRO_NOTE } from "../plans.ts";
 import type { Action, Background, CallDefinition, DataSource, ScreenElement } from "../types";
 import { actionOf, newBackground, sourceOf } from "./blocks.ts";
 import { newId } from "./model.ts";
@@ -172,6 +173,7 @@ export const blockForm = (d: CallDefinition, e: ScreenElement, put: PutElement):
     case "stream":
       return {
         ...base,
+        helpers: { ...HELPERS, camera_entity: STREAM_PRO_NOTE },
         schema: [
           { name: "camera_entity", selector: camera },
           { name: "muted", selector: { boolean: {} } },
@@ -214,7 +216,7 @@ export const blockForm = (d: CallDefinition, e: ScreenElement, put: PutElement):
     }
     case "tts": {
       const c = contentFields(d, e, put, [], {});
-      return { ...base, schema: c.schema, data: c.data, apply: (v) => c.apply(v, {}) };
+      return { ...base, helpers: { ...HELPERS, mode: TTS_PRO_NOTE }, schema: c.schema, data: c.data, apply: (v) => c.apply(v, {}) };
     }
     case "entity":
       return {
@@ -326,14 +328,12 @@ export const blockForm = (d: CallDefinition, e: ScreenElement, put: PutElement):
 export const setSequence = (d: CallDefinition, e: ScreenElement, sequence: Action["sequence"]): CallDefinition =>
   putAction(d, { ...actionOf(d, e)!, sequence: sequence ?? [] });
 
-export const BACKGROUND_PRO_NOTE = "Live stream is a Pro feature.";
-
 export const backgroundForm = (d: CallDefinition, b: Background, put: PutBackground): PropertyForm => {
   const source = sourceOf(d, b);
   const cameraEntity = b.type === "stream" ? b.camera_entity : source?.kind === "snapshot" ? source.entity_id : undefined;
   return {
     labels: LABELS,
-    helpers: { type: b.type === "stream" ? BACKGROUND_PRO_NOTE : "", dim: "Keeps the texts readable over the picture." },
+    helpers: { type: b.type === "stream" ? STREAM_PRO_NOTE : "", dim: "Keeps the texts readable over the picture." },
     schema: [
       { name: "type", selector: select([["snapshot", "Snapshot"], ["stream", "Live stream"], ["image", "Image"]]) },
       ...(b.type === "image"

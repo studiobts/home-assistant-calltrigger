@@ -2,6 +2,7 @@
 
 import { html } from "lit";
 import { form, type FormData } from "../../components/form";
+import { BROADCAST_PRO_NOTE, ESCALATION_PRO_NOTE } from "../../plans";
 import { SectionBase } from "../section-base";
 
 const LABELS = {
@@ -21,6 +22,8 @@ const HELPERS = {
   device_ids: "With no device and no user selected, every paired device rings.",
   cooldown: "New triggers are ignored for this time after a call starts.",
   ringtone: "Empty: the phone's default ringtone.",
+  broadcast: BROADCAST_PRO_NOTE,
+  escalation: ESCALATION_PRO_NOTE,
 };
 
 export class CbRecipientsSection extends SectionBase {

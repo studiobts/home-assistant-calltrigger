@@ -60,6 +60,28 @@ class RelayClient:
             return False
         return True
 
+    async def async_release_slot(self, device: Device, home_id: str) -> None:
+        """Free the place of a deleted phone in this home at the relay.
+
+        The relay counts the phones of each home (see the app's
+        docs/free-plan.md); a phone that never registered there has none.
+        """
+        if not device.relay_token:
+            return
+        body = {"relay_token": device.relay_token, "home": home_id}
+        try:
+            async with self._session.post(
+                f"{RELAY_URL}/slots/release", json=body, timeout=REQUEST_TIMEOUT
+            ) as response:
+                if response.status >= 400:
+                    _LOGGER.warning(
+                        "Relay did not release device %s: HTTP %s",
+                        device.name,
+                        response.status,
+                    )
+        except (aiohttp.ClientError, TimeoutError) as err:
+            _LOGGER.warning("Cannot reach the push relay: %s", err)
+
     async def async_push_many(
         self,
         devices: list[Device],

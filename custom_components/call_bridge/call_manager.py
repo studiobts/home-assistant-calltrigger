@@ -177,7 +177,9 @@ class CallManager:
                 f"{DOMAIN} stream {entity_id}",
             )
 
-    async def _push_incoming(self, call: Call, devices: list[Device]) -> None:
+    async def _push_incoming(
+        self, call: Call, devices: list[Device], escalation: bool = False
+    ) -> None:
         definition = self._definitions[call.id]
         payload: dict[str, Any] = {
             "call_id": call.id,
@@ -185,6 +187,9 @@ class CallManager:
             "config_version": self._store.config_version,
             "priority": definition.get("priority", "normal"),
         }
+        if escalation:
+            # Pro feature: Free phones ignore it (the app applies the plan).
+            payload["escalation"] = True
         texts = {k: v for k, v in call.data.items() if isinstance(v, str)}
         if len(json.dumps(texts).encode()) <= MAX_PUSH_TEXTS_BYTES:
             payload["texts"] = texts
@@ -192,7 +197,9 @@ class CallManager:
             devices, PUSH_INCOMING_CALL, payload, high_priority=True
         )
 
-    async def _push_cancelled(self, call: Call, exclude: str | None = None) -> None:
+    async def _push_cancelled(
+        self, call: Call, exclude: str | None = None, broadcast: bool = False
+    ) -> None:
         devices = [
             device
             for device_id in call.device_ids
@@ -200,11 +207,12 @@ class CallManager:
             and device_id not in call.declined_by
             and (device := self._devices.get_active(device_id))
         ]
+        payload: dict[str, Any] = {"call_id": call.id, "state": call.state}
+        if broadcast:
+            # Pro phones keep ringing, Free phones stop (the app applies the plan).
+            payload["broadcast"] = True
         await self._relay.async_push_many(
-            devices,
-            PUSH_CALL_CANCELLED,
-            {"call_id": call.id, "state": call.state},
-            high_priority=True,
+            devices, PUSH_CALL_CANCELLED, payload, high_priority=True
         )
 
     # Device commands -------------------------------------------------------
@@ -220,8 +228,7 @@ class CallManager:
         call.answered_by = device.id
         self._cancel_timeout(call)
         self._fire(EVENT_CALL_ANSWERED, call, device)
-        if not broadcast:
-            await self._push_cancelled(call, exclude=device.id)
+        await self._push_cancelled(call, exclude=device.id, broadcast=broadcast)
 
     async def async_decline(self, call: Call, device: Device) -> None:
         """Decline a ringing call on ``device``."""
@@ -343,7 +350,7 @@ class CallManager:
                     ),
                 )
                 self._notify(call)
-                await self._push_incoming(call, new_devices)
+                await self._push_incoming(call, new_devices, escalation=True)
                 return
         await self._async_finish(call, CallState.MISSED, EVENT_CALL_MISSED)
 

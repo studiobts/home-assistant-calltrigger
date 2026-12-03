@@ -18,11 +18,9 @@ STORAGE_VERSION: Final = 1
 # it must not be configurable, so a tampered config cannot redirect pushes.
 RELAY_URL: Final = "https://call-bridge-for-home-assistant.web.app/api"
 
-# Ed25519 public key (PEM) used to verify licenses signed by the relay.
-RELAY_PUBLIC_KEY_PEM: Final = """-----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEAnl38fayBrWQg+wuTvY29xdyBffaQQ+qT4QiXngC1OA4=
------END PUBLIC KEY-----
-"""
+# Plans a phone reports (decided by the app and the relay, see the app's
+# docs/free-plan.md). Only shown in the panel: the app applies the limits.
+PLANS: Final = ("free", "trial", "pro")
 
 # Frontend panel.
 PANEL_URL_PATH: Final = "call-bridge"

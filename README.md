@@ -93,8 +93,7 @@ custom_components/call_bridge/
 │   ├── websocket_app.py     # mobile app commands
 │   └── http.py              # authenticated snapshot view
 ├── security/
-│   ├── crypto.py            # push payload encryption
-│   └── license.py           # relay license verification
+│   └── crypto.py            # push payload encryption
 └── frontend/                # built panel (generated, committed)
 frontend/                    # panel sources (Lit + TypeScript + Vite)
 schema/

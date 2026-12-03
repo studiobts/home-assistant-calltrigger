@@ -9,6 +9,7 @@ import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import instance_id
 import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 
@@ -168,14 +169,22 @@ def ws_devices_revoke(
     }
 )
 @websocket_api.require_admin
-@callback
-def ws_devices_delete(
+@websocket_api.async_response
+async def ws_devices_delete(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Delete a device. The phone has to be paired again to receive calls."""
+    """Delete a device. The phone has to be paired again to receive calls.
+
+    Its place in this home at the relay is freed for another phone.
+    """
     if data := _runtime(hass, connection, msg):
+        device = data.devices.devices.get(msg["device_id"])
         data.devices.async_delete(msg["device_id"])
         connection.send_result(msg["id"])
+        if device:
+            await data.relay.async_release_slot(
+                device, await instance_id.async_get(hass)
+            )
 
 
 @websocket_api.websocket_command(

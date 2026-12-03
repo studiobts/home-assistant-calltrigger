@@ -21,9 +21,10 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import instance_id
 
 from ..call_manager import CallError
-from ..const import DOMAIN, PROTOCOL_VERSION
+from ..const import DOMAIN, PLANS, PROTOCOL_VERSION
 from ..models import CallDefinition, Device
 from ..runtime import CallBridgeData, get_runtime
 from ..security.crypto import is_valid_key
@@ -150,7 +151,7 @@ def _app_definition(definition: CallDefinition) -> dict[str, Any]:
         # service, relay unreachable): the device works, but cannot ring.
         vol.Optional("relay_token", default=""): vol.All(str, vol.Length(max=4096)),
         vol.Required("encryption_key"): vol.All(str, _encryption_key),
-        vol.Optional("license"): vol.All(str, vol.Length(max=8192)),
+        vol.Required("plan"): vol.In(PLANS),
         vol.Optional("hardware"): HARDWARE_SCHEMA,
     }
 )
@@ -158,7 +159,7 @@ def _app_definition(definition: CallDefinition) -> dict[str, Any]:
 async def ws_register_device(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Register a phone, or refresh its tokens and license."""
+    """Register a phone, or refresh its tokens and plan."""
     user = connection.user
     if user.system_generated:
         connection.send_error(msg["id"], "unauthorized", "Not allowed")
@@ -181,7 +182,7 @@ async def ws_register_device(
         app_version=msg["app_version"],
         relay_token=msg["relay_token"],
         encryption_key=msg["encryption_key"],
-        license_token=msg.get("license"),
+        plan=msg["plan"],
         hardware=msg.get("hardware"),
     )
     connection.send_result(
@@ -189,7 +190,28 @@ async def ws_register_device(
         {
             "protocol_version": PROTOCOL_VERSION,
             "config_version": data.store.config_version,
-            "plan": device.plan,
+        },
+    )
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/get_home"})
+@websocket_api.async_response
+async def ws_get_home(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Return the id of this Home Assistant, asked before registering.
+
+    The app reserves a place for the phone at the relay with it: the relay
+    counts the phones of each home (see the app's docs/free-plan.md).
+    """
+    if connection.user.system_generated:
+        connection.send_error(msg["id"], "unauthorized", "Not allowed")
+        return
+    connection.send_result(
+        msg["id"],
+        {
+            "home_id": await instance_id.async_get(hass),
+            "home_name": hass.config.location_name,
         },
     )
 
@@ -219,7 +241,6 @@ async def ws_get_config(
                 "id": device.id,
                 "name": device.name,
                 "plan": device.plan,
-                "capabilities": device.capabilities,
             },
             "definitions": [
                 _app_definition(d) for d in data.devices.definitions_for(device)
@@ -352,6 +373,7 @@ async def ws_subscribe_call(
 
 APP_COMMANDS = (
     ws_register_device,
+    ws_get_home,
     ws_get_config,
     ws_get_call,
     ws_answer,

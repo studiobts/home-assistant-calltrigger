@@ -43,6 +43,7 @@ async def _register(client, device_id: str, key: str) -> dict:
             "app_version": "0.1.0",
             "relay_token": f"token-{device_id}",
             "encryption_key": key,
+            "plan": "free",
         }
     )
     return await client.receive_json()
@@ -221,6 +222,10 @@ async def test_timeout_escalation_and_revoke(
         DEVICE_A,
         DEVICE_B,
     ]
+    # Only the escalation push is flagged: Free phones ignore it.
+    assert [
+        p["payload"].get("escalation") for p in pushes if p["kind"] == "incoming_call"
+    ] == [None, True]
 
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=45))
     await hass.async_block_till_done()
@@ -309,12 +314,13 @@ async def test_device_without_push(
         platform="android",
         app_version="0.1.0",
         encryption_key=new_key(),
+        plan="trial",
     )
     assert response["success"]
-    assert response["result"]["plan"] == "unverified"
 
     devices = await _cmd(admin, type=f"{DOMAIN}/devices/list")
     assert devices["result"][0]["push_ready"] is False
+    assert devices["result"][0]["plan"] == "trial"
 
     await _cmd(admin, type=f"{DOMAIN}/definitions/save", definition=DOORBELL)
     await hass.services.async_call(
@@ -373,3 +379,54 @@ async def test_conditions_block_the_trigger(
     hass.states.async_set("binary_sensor.doorbell", "on")
     await hass.async_block_till_done()
     assert len([p for p in pushes if p["kind"] == "incoming_call"]) == 1
+
+
+async def test_broadcast_answer_flags_the_cancel(
+    hass: HomeAssistant, setup_integration, pushes, hass_ws_client
+) -> None:
+    """Answered with broadcast: the others get a flagged cancel (Pro keeps ringing)."""
+    admin = await hass_ws_client(hass)
+    await _register(admin, DEVICE_A, new_key())
+    await _register(admin, DEVICE_B, new_key())
+    definition = copy.deepcopy(DOORBELL)
+    definition["ring"]["broadcast"] = True
+    await _cmd(admin, type=f"{DOMAIN}/definitions/save", definition=definition)
+    await hass.services.async_call(
+        DOMAIN, "trigger_call", {"call_id": "front_door"}, blocking=True
+    )
+    call_id = next(p for p in pushes if p["kind"] == "incoming_call")["payload"]["call_id"]
+    pushes.clear()
+
+    await _cmd(admin, type=f"{DOMAIN}/answer", device_id=DEVICE_A, call_id=call_id)
+    assert pushes == [
+        {
+            "device": DEVICE_B,
+            "kind": "call_cancelled",
+            "payload": {"call_id": call_id, "state": "answered", "broadcast": True},
+        }
+    ]
+    # Another phone can still join.
+    response = await _cmd(
+        admin, type=f"{DOMAIN}/answer", device_id=DEVICE_B, call_id=call_id
+    )
+    assert response["success"]
+
+
+async def test_get_home_and_delete_releases_the_slot(
+    hass: HomeAssistant, setup_integration, pushes, hass_ws_client
+) -> None:
+    """The app learns the home id; deleting a phone frees its place at the relay."""
+    admin = await hass_ws_client(hass)
+    home = (await _cmd(admin, type=f"{DOMAIN}/get_home"))["result"]
+    assert home["home_name"] == hass.config.location_name
+    assert len(home["home_id"]) == 32
+
+    await _register(admin, DEVICE_A, new_key())
+    with patch(
+        "custom_components.call_bridge.relay.RelayClient.async_release_slot"
+    ) as release:
+        response = await _cmd(admin, type=f"{DOMAIN}/devices/delete", device_id=DEVICE_A)
+        assert response["success"]
+        await hass.async_block_till_done()
+    assert release.call_args.args[0].id == DEVICE_A
+    assert release.call_args.args[1] == home["home_id"]

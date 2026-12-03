@@ -34,6 +34,7 @@ async def test_register_with_hardware_listed(
         app_version="0.1.0",
         relay_token="token",
         encryption_key=new_key(),
+        plan="free",
         hardware=HARDWARE,
     )
     assert response["success"]

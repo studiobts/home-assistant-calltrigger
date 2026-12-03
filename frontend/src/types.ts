@@ -205,8 +205,8 @@ export interface Device {
   name: string;
   platform: string;
   app_version: string;
-  plan: string;
-  capabilities: Record<string, unknown>;
+  /** Reported by the phone: the app applies the limits (plans.ts). */
+  plan: "free" | "trial" | "pro";
   hardware: Hardware | null;
   /** False when the phone could not register for push: it cannot ring. */
   push_ready: boolean;

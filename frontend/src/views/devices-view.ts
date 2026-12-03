@@ -4,6 +4,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { api } from "../api";
 import { iconButton } from "../components/fields";
 import { form } from "../components/form";
+import { PLAN_LABELS } from "../plans";
 import { sharedStyles } from "../styles";
 import type { CallDefinition, Device, HaUser, HomeAssistant } from "../types";
 import { formatDate } from "../utils";
@@ -101,7 +102,7 @@ export class CbDevicesView extends LitElement {
                       ${!device.revoked && !device.push_ready
                         ? html`<span class="badge warn" title="This phone cannot ring">no push</span>`
                         : nothing}
-                      <span class="badge ${device.plan === "pro" ? "on" : ""}">${device.plan}</span>
+                      <span class="badge ${device.plan === "free" ? "" : "on"}">${PLAN_LABELS[device.plan]}</span>
                     </div>
                     <div class="muted">
                       ${this._userName(device.user_id)} · app ${device.app_version} · last seen
