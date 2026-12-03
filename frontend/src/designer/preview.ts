@@ -292,16 +292,24 @@ export const phoneView = (v: PhoneView): TemplateResult => {
         >
           ${backgroundView(v, layout.background)}
           ${!land && a.status_bar ? html`<div class="sbar" style="height:${a.status_bar}px"><span>18:42</span><span>82%</span></div>` : nothing}
-          <div
-            class="call ${land ? "land" : ""} ${automatic ? "auto" : ""}"
-            style="padding:${land ? safe.top : 0}px ${safe.right}px ${land ? safe.bottom : 0}px ${safe.left}px"
-          >
-            ${land
-              ? html`${automatic ? html`<div class="media"></div>` : nothing}
-                  <div class="side">${head}${zones}</div>
-                  <div class="ctrls">${controls(v.screen)}</div>`
-              : html`${head}${zones}<div class="ctrls">${controls(v.screen)}</div>`}
-          </div>
+          ${land && automatic
+            ? // The background on the left, the zones and the controls on one
+              // shade reaching the edges of the screen (as the app draws it).
+              html`<div class="call land auto" style="padding-left:${safe.left}px">
+                <div class="media"></div>
+                <div class="shade" style="padding:${safe.top}px ${safe.right}px ${safe.bottom}px 0">
+                  <div class="side" style="width:${screenBox.width * 0.44}px">${head}${zones}</div>
+                  <div class="ctrls">${controls(v.screen)}</div>
+                </div>
+              </div>`
+            : html`<div
+                class="call ${land ? "land" : ""}"
+                style="padding:${land ? safe.top : 0}px ${safe.right}px ${land ? safe.bottom : 0}px ${safe.left}px"
+              >
+                ${land
+                  ? html`<div class="side">${head}${zones}</div><div class="ctrls">${controls(v.screen)}</div>`
+                  : html`${head}${zones}<div class="ctrls">${controls(v.screen)}</div>`}
+              </div>`}
           ${!land && a.navigation.height
             ? html`<div class="nbar" style="height:${a.navigation.height}px">
                 ${a.navigation.kind === "gesture" ? html`<i></i>` : html`<span>◁</span><span>○</span><span>▢</span>`}
@@ -438,10 +446,12 @@ export const phoneStyles = css`
     flex-direction: column;
     min-width: 0;
   }
+  .land.auto .shade {
+    display: flex;
+    background: rgba(0, 0, 0, 0.25);
+  }
   .land.auto .side {
     flex: none;
-    width: 44%;
-    background: rgba(0, 0, 0, 0.25);
   }
   .head {
     flex: none;

@@ -1764,14 +1764,18 @@ var Et = /* #__PURE__ */ Object.assign({
         >
           ${zt(e, i.background)}
           ${!r && f.status_bar ? w`<div class="sbar" style="height:${f.status_bar}px"><span>18:42</span><span>82%</span></div>` : E}
-          <div
-            class="call ${r ? "land" : ""} ${a ? "auto" : ""}"
-            style="padding:${r ? h.top : 0}px ${h.right}px ${r ? h.bottom : 0}px ${h.left}px"
-          >
-            ${r ? w`${a ? w`<div class="media"></div>` : E}
-                  <div class="side">${te}${ne}</div>
-                  <div class="ctrls">${Wt(e.screen)}</div>` : w`${te}${ne}<div class="ctrls">${Wt(e.screen)}</div>`}
-          </div>
+          ${r && a ? w`<div class="call land auto" style="padding-left:${h.left}px">
+                <div class="media"></div>
+                <div class="shade" style="padding:${h.top}px ${h.right}px ${h.bottom}px 0">
+                  <div class="side" style="width:${d.width * .44}px">${te}${ne}</div>
+                  <div class="ctrls">${Wt(e.screen)}</div>
+                </div>
+              </div>` : w`<div
+                class="call ${r ? "land" : ""}"
+                style="padding:${r ? h.top : 0}px ${h.right}px ${r ? h.bottom : 0}px ${h.left}px"
+              >
+                ${r ? w`<div class="side">${te}${ne}</div><div class="ctrls">${Wt(e.screen)}</div>` : w`${te}${ne}<div class="ctrls">${Wt(e.screen)}</div>`}
+              </div>`}
           ${!r && f.navigation.height ? w`<div class="nbar" style="height:${f.navigation.height}px">
                 ${f.navigation.kind === "gesture" ? w`<i></i>` : w`<span>◁</span><span>○</span><span>▢</span>`}
               </div>` : E}
@@ -1902,10 +1906,12 @@ var Et = /* #__PURE__ */ Object.assign({
     flex-direction: column;
     min-width: 0;
   }
+  .land.auto .shade {
+    display: flex;
+    background: rgba(0, 0, 0, 0.25);
+  }
   .land.auto .side {
     flex: none;
-    width: 44%;
-    background: rgba(0, 0, 0, 0.25);
   }
   .head {
     flex: none;
