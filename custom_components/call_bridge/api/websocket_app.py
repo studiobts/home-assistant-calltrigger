@@ -174,7 +174,7 @@ async def ws_register_device(
         # panel before it can pair again.
         connection.send_error(msg["id"], "unauthorized", "Device not allowed")
         return
-    device = data.devices.async_register(
+    data.devices.async_register(
         device_id=msg["device_id"],
         user_id=user.id,
         name=msg["name"],
