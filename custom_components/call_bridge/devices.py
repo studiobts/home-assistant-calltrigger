@@ -63,6 +63,7 @@ class DeviceManager:
 
         The caller must have already checked that ``device_id`` is free or
         belongs to ``user_id`` and is not revoked.
+        Only a new device counts as a configuration change.
         """
         now = dt_util.utcnow().isoformat()
         previous = self._store.devices.get(device_id)
@@ -80,7 +81,15 @@ class DeviceManager:
             registered_at=previous.registered_at if previous else now,
             last_seen=now,
         )
-        self._store.async_set_device(device)
+        if previous is None:
+            # A new device changes the targets: bump the config version,
+            # reload the triggers and tell every device.
+            self._store.async_set_device(device)
+        else:
+            # The app registers again at every start. A known device keeps its
+            # user, so the targets do not change: save it without touching the
+            # configuration (no config version bump, no trigger reload, no push).
+            self._store.async_touch_device(device)
         return device
 
     @callback

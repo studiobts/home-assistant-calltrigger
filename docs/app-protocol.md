@@ -29,7 +29,10 @@ Then, with the token:
 3. The app generates a random `device_id` (16-64 chars, `[A-Za-z0-9_-]`) and
    a 32-byte AES key, both kept in secure storage.
 4. The app sends `register_device`. It sends it again at every start, to
-   refresh the relay token and the plan.
+   refresh the relay token and the plan. Only the first registration of a
+   device changes the configuration (`config_version`, triggers reloaded,
+   `config_updated` to every device); registering a known device again only
+   updates it.
 
 | Command | Fields | Result |
 |---|---|---|
@@ -74,7 +77,8 @@ and `url` (handled by the app).
 
 ## Push messages
 
-Pushes arrive through FCM/APNs with `kind` and an encrypted `payload`:
+Pushes arrive through FCM (Android only: iOS is not implemented yet) with
+`kind` and an encrypted `payload`:
 
 ```
 payload = base64( nonce[12] || AES-256-GCM(key, json, aad) )

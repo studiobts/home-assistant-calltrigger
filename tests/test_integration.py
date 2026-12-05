@@ -412,6 +412,33 @@ async def test_broadcast_answer_flags_the_cancel(
     assert response["success"]
 
 
+async def test_known_device_registers_again_silently(
+    hass: HomeAssistant, setup_integration, pushes, hass_ws_client
+) -> None:
+    """The registration at every app start leaves the configuration alone."""
+    admin = await hass_ws_client(hass)
+    await _register(admin, DEVICE_A, new_key())
+    await _register(admin, DEVICE_B, new_key())
+    await _cmd(admin, type=f"{DOMAIN}/definitions/save", definition=DOORBELL)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=5))
+    await hass.async_block_till_done()
+    pushes.clear()
+    version = (await _cmd(admin, type=f"{DOMAIN}/get_config", device_id=DEVICE_A))[
+        "result"
+    ]["config_version"]
+
+    with patch(
+        "custom_components.call_bridge.triggers.TriggerManager.async_update"
+    ) as update_triggers:
+        response = await _register(admin, DEVICE_A, new_key())
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=10))
+        await hass.async_block_till_done()
+
+    assert response["result"]["config_version"] == version
+    update_triggers.assert_not_called()
+    assert pushes == []
+
+
 async def test_get_home_and_delete_releases_the_slot(
     hass: HomeAssistant, setup_integration, pushes, hass_ws_client
 ) -> None:
