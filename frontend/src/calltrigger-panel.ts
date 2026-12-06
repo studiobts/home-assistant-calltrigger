@@ -1,4 +1,4 @@
-// Root element of the Call Bridge panel: header, tabs and data loading.
+// Root element of the CallTrigger panel: header, tabs and data loading.
 // The views below receive the loaded data and fire `cb-changed` after any
 // change, so the panel reloads from Home Assistant (the single source of truth).
 
@@ -24,7 +24,7 @@ const TABS: readonly (readonly [Tab, string, string])[] = [
   ["settings", "Settings", "mdi:cog"],
 ];
 
-export class CallBridgePanel extends LitElement {
+export class CallTriggerPanel extends LitElement {
   static override properties = {
     hass: { attribute: false },
     narrow: { type: Boolean },
@@ -101,7 +101,7 @@ export class CallBridgePanel extends LitElement {
       <div class="toolbar">
         <ha-menu-button .hass=${this.hass} .narrow=${this.narrow}></ha-menu-button>
         <div class="title">
-          Call Bridge${this.panel?.config.version ? html`<span class="version">v${this.panel.config.version}</span>` : nothing}
+          CallTrigger${this.panel?.config.version ? html`<span class="version">v${this.panel.config.version}</span>` : nothing}
         </div>
       </div>
       ${this._editing
@@ -242,4 +242,4 @@ export class CallBridgePanel extends LitElement {
   ];
 }
 
-customElements.define("call-bridge-panel", CallBridgePanel);
+customElements.define("calltrigger-panel", CallTriggerPanel);

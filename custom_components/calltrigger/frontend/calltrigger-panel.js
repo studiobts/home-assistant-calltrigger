@@ -508,7 +508,7 @@ k._$litElement$ = !0, k.finalized = !0, Pe.litElementHydrateSupport?.({ LitEleme
 var Fe = Pe.litElementPolyfillSupport;
 Fe?.({ LitElement: k }), (Pe.litElementVersions ??= []).push("4.2.2");
 // src/api.ts
-var A = "call_bridge", j = {
+var A = "calltrigger", j = {
 	info: (e) => e.callWS({ type: `${A}/info` }),
 	listDefinitions: (e) => e.callWS({ type: `${A}/definitions/list` }),
 	saveDefinition: (e, t) => e.callWS({
@@ -1306,7 +1306,7 @@ var A = "call_bridge", j = {
 }, vt = (e, t) => {
 	let n = t.text?.trim().toLowerCase();
 	return e.models.filter((e) => (!n || `${e.manufacturer} ${e.name}`.toLowerCase().includes(n)) && (!t.manufacturer || e.manufacturer === t.manufacturer) && (!t.platform || e.platform === t.platform) && (!t.form || e.form === t.form) && (t.minInches === void 0 || e.screen.inches >= t.minInches) && (t.maxInches === void 0 || e.screen.inches <= t.maxInches));
-}, V = pt, yt = "others", bt, xt = (e) => bt ??= e.callWS({ type: "call_bridge/designer/favorites/get" }), St = (e, t, n) => {
+}, V = pt, yt = "others", bt, xt = (e) => bt ??= e.callWS({ type: "calltrigger/designer/favorites/get" }), St = (e, t, n) => {
 	let r = _t(V, t, n).find((t) => t.value === e);
 	if (r) return r.model;
 	let i = e.startsWith("model:") ? e.slice(6) : "";
@@ -1373,7 +1373,7 @@ var A = "call_bridge", j = {
 	async _star(e) {
 		let t = this._favorites.includes(e.id) ? this._favorites.filter((t) => t !== e.id) : [...this._favorites, e.id];
 		this._favorites = t, bt = this.hass.callWS({
-			type: "call_bridge/designer/favorites/save",
+			type: "calltrigger/designer/favorites/save",
 			favorites: t
 		}), this._favorites = await bt;
 	}
@@ -2380,7 +2380,7 @@ var Yt = "Live stream is a Pro feature: Free phones show a still picture of the 
 	type: "Type",
 	dim: "Darken"
 }, pn = {
-	template: "Home Assistant template, rendered when the call starts with the variables of call_bridge.trigger_call.",
+	template: "Home Assistant template, rendered when the call starts with the variables of calltrigger.trigger_call.",
 	requires_code: "The code typed on the phone is available to the actions as {{ code }}.",
 	state: "Shows only the entities in this state when the call starts, e.g. on or open."
 }, mn = [
@@ -4076,7 +4076,7 @@ var q = {
 		}], { automation_only: t }, { automation_only: "Start this call only from automations" }, (t) => this.patch({ options: {
 			...e.options,
 			automation_only: t.automation_only ?? !1
-		} }), { automation_only: "No triggers here: an automation calls call_bridge.trigger_call when needed." })}
+		} }), { automation_only: "No triggers here: an automation calls calltrigger.trigger_call when needed." })}
 
         ${t ? "" : w`
               <h3>Triggers</h3>
@@ -4093,7 +4093,7 @@ var q = {
           The call can always be started from an automation or a script too; the conditions above
           do not apply then.
         </p>
-        <pre>action: call_bridge.trigger_call
+        <pre>action: calltrigger.trigger_call
 data:
   call_id: ${e.id}
   variables: {}        # optional, used by the templates
@@ -4109,7 +4109,7 @@ var Ln = {
 	id: "Id",
 	priority: "Priority",
 	enabled: "Enabled"
-}, Rn = { id: "Used by call_bridge.trigger_call; it cannot be changed after saving." }, zn = class extends Z {
+}, Rn = { id: "Used by calltrigger.trigger_call; it cannot be changed after saving." }, zn = class extends Z {
 	_onChange(e) {
 		let t = this.definition, n = e.name ?? "", r = this.isNew && t.id === Mn(t.name) && e.id === t.id;
 		this.patch({
@@ -4336,7 +4336,7 @@ var Un = (e) => e.kind === "snapshot" ? `picture of ${e.entity_id || "a camera"}
 			[
 				"activation",
 				"Activation",
-				[e.options.automation_only ? "Only from automations (call_bridge.trigger_call)" : `${e.triggers.length} trigger(s), ${e.conditions.length} condition(s), or from automations`]
+				[e.options.automation_only ? "Only from automations (calltrigger.trigger_call)" : `${e.triggers.length} trigger(s), ${e.conditions.length} condition(s), or from automations`]
 			],
 			[
 				"recipients",
@@ -5227,7 +5227,7 @@ var cr = class extends k {
 			error_correction_level: "medium"
 		} }, void 0, () => void 0)}</div>
       <p class="muted">
-        Open Call Bridge on the phone and choose "Scan the QR code". The code works once, for
+        Open CallTrigger on the phone and choose "Scan the QR code". The code works once, for
         ${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")} more. Home Assistant address:
         ${e.url}
       </p>
@@ -5336,7 +5336,7 @@ var lr = class extends k {
         <h2>Devices</h2>
         <p class="hint">
           Phones appear here once paired: with the QR code below, or by logging in to this Home
-          Assistant from the Call Bridge app.
+          Assistant from the CallTrigger app.
         </p>
         <cb-pairing-card .hass=${this.hass} .users=${this.users}></cb-pairing-card>
         ${this.devices.length === 0 ? w`<div class="card muted">No devices paired yet.</div>` : this.devices.map((e) => w`
@@ -5638,7 +5638,7 @@ var fr = 18555, pr = { number: {
     `];
 	}
 };
-// src/call-bridge-panel.ts
+// src/calltrigger-panel.ts
 customElements.define("cb-settings-view", yr), ar();
 var br = [
 	[
@@ -5704,7 +5704,7 @@ var br = [
       <div class="toolbar">
         <ha-menu-button .hass=${this.hass} .narrow=${this.narrow}></ha-menu-button>
         <div class="title">
-          Call Bridge${this.panel?.config.version ? w`<span class="version">v${this.panel.config.version}</span>` : E}
+          CallTrigger${this.panel?.config.version ? w`<span class="version">v${this.panel.config.version}</span>` : E}
         </div>
       </div>
       ${this._editing ? E : w`
@@ -5831,5 +5831,5 @@ var br = [
     `];
 	}
 };
-customElements.define("call-bridge-panel", xr);
-export { xr as CallBridgePanel };
+customElements.define("calltrigger-panel", xr);
+export { xr as CallTriggerPanel };

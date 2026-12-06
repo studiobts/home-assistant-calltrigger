@@ -53,4 +53,4 @@ jobs:
       - run: npm ci
       - run: npm run build
       # The built panel is committed (HACS installs it as is): it must match the sources.
-      - run: git diff --exit-code -- ../custom_components/call_bridge/frontend
+      - run: git diff --exit-code -- ../custom_components/calltrigger/frontend

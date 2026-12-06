@@ -92,7 +92,7 @@ export class CbSummarySection extends SectionBase {
       [
         "activation",
         "Activation",
-        [d.options.automation_only ? "Only from automations (call_bridge.trigger_call)" : `${d.triggers.length} trigger(s), ${d.conditions.length} condition(s), or from automations`],
+        [d.options.automation_only ? "Only from automations (calltrigger.trigger_call)" : `${d.triggers.length} trigger(s), ${d.conditions.length} condition(s), or from automations`],
       ],
       [
         "recipients",

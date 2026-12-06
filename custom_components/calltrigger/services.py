@@ -9,7 +9,7 @@ from homeassistant.exceptions import ServiceValidationError
 import homeassistant.helpers.config_validation as cv
 
 from .const import DOMAIN, SERVICE_CANCEL_CALL, SERVICE_TRIGGER_CALL
-from .runtime import CallBridgeData, get_runtime
+from .runtime import CallTriggerData, get_runtime
 
 TRIGGER_CALL_SCHEMA = vol.Schema(
     {
@@ -23,7 +23,7 @@ TRIGGER_CALL_SCHEMA = vol.Schema(
 CANCEL_CALL_SCHEMA = vol.Schema({vol.Required("call_id"): cv.string})
 
 
-def _runtime(hass: HomeAssistant) -> CallBridgeData:
+def _runtime(hass: HomeAssistant) -> CallTriggerData:
     data = get_runtime(hass)
     if data is None:
         raise ServiceValidationError(
@@ -32,7 +32,7 @@ def _runtime(hass: HomeAssistant) -> CallBridgeData:
     return data
 
 
-def _check_definition(data: CallBridgeData, call_id: str) -> None:
+def _check_definition(data: CallTriggerData, call_id: str) -> None:
     definition = data.store.definitions.get(call_id)
     if definition is None:
         raise ServiceValidationError(

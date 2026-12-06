@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from custom_components.call_bridge.const import DOMAIN
+from custom_components.calltrigger.const import DOMAIN
 from homeassistant.core import HomeAssistant
 
 from .conftest import new_key

@@ -12,7 +12,7 @@ from homeassistant.util import dt as dt_util
 from .const import CONFIG_PUSH_DELAY, PUSH_CONFIG_UPDATED
 from .models import CallDefinition, Device, TargetsConfig
 from .relay import RelayClient
-from .store import CallBridgeStore
+from .store import CallTriggerStore
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -21,7 +21,7 @@ class DeviceManager:
     """Manage the phones paired with this instance."""
 
     def __init__(
-        self, hass: HomeAssistant, store: CallBridgeStore, relay: RelayClient
+        self, hass: HomeAssistant, store: CallTriggerStore, relay: RelayClient
     ) -> None:
         """Initialize the manager."""
         self._store = store

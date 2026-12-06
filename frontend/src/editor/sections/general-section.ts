@@ -14,7 +14,7 @@ const LABELS = {
 };
 
 const HELPERS = {
-  id: "Used by call_bridge.trigger_call; it cannot be changed after saving.",
+  id: "Used by calltrigger.trigger_call; it cannot be changed after saving.",
 };
 
 export class CbGeneralSection extends SectionBase {

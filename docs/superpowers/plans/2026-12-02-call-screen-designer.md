@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-02-call-screen-designer-design.md` (same repository). Prototype: https://claude.ai/artifact/CNLDk7yugRQzh3vSkJ1ETG (source: `/home/claude/work/designer-demo/index.html`).
 
-Repositories: integration `/home/claude/home-assistant-call-bridge` (paths below without prefix), app `/home/claude/call-bridge` (paths prefixed `app/`).
+Repositories: integration `/home/claude/home-assistant-call-bridge` (paths below without prefix), app `/home/claude/calltrigger` (paths prefixed `app/`).
 
 ## Global Constraints
 
@@ -39,8 +39,8 @@ Repositories: integration `/home/claude/home-assistant-call-bridge` (paths below
 ### Task 1: Screens model and validation
 
 **Files:**
-- Create: `custom_components/call_bridge/screens.py`
-- Modify: `custom_components/call_bridge/validation.py` (call the screens schema in `async_validate_definition`)
+- Create: `custom_components/calltrigger/screens.py`
+- Modify: `custom_components/calltrigger/validation.py` (call the screens schema in `async_validate_definition`)
 - Modify: `schema/call-definition.schema.json` (`screen`, `layout`, `row`, `cell`, element style fields; remove `type` of the definition)
 - Test: `tests/test_screens.py`
 
@@ -56,7 +56,7 @@ Repositories: integration `/home/claude/home-assistant-call-bridge` (paths below
 ### Task 2: Remove call types, follow the new paths
 
 **Files:**
-- Modify: `custom_components/call_bridge/models.py` (drop `type` from `CallDefinition`), `api/websocket_app.py` (`_app_definition` without `type`), `streams.py` (`cameras_for` via `iter_elements`)
+- Modify: `custom_components/calltrigger/models.py` (drop `type` from `CallDefinition`), `api/websocket_app.py` (`_app_definition` without `type`), `streams.py` (`cameras_for` via `iter_elements`)
 - Modify: `app/functions/src/config.ts` (drop `call_types.*` from `PLANS.free`), `app/src/capabilities.ts`, `app/src/sync/config.ts` (`isDefinitionAllowed` without type)
 - Test: `tests/test_streams.py`, `app/functions/test/license.test.ts` (capabilities assertion unchanged)
 
@@ -73,12 +73,12 @@ Repositories: integration `/home/claude/home-assistant-call-bridge` (paths below
 ### Task 3: Reported phone hardware and designer favourites
 
 **Files:**
-- Modify: `custom_components/call_bridge/models.py` (`Device.hardware: dict | None`), `api/websocket_app.py` (`register_device` optional `hardware`), `api/websocket_admin.py` (`devices/list` returns it; `designer/favorites/get`, `designer/favorites/save`), `store.py` (`favorites: list[str]`)
+- Modify: `custom_components/calltrigger/models.py` (`Device.hardware: dict | None`), `api/websocket_app.py` (`register_device` optional `hardware`), `api/websocket_admin.py` (`devices/list` returns it; `designer/favorites/get`, `designer/favorites/save`), `store.py` (`favorites: list[str]`)
 - Modify: `docs/app-protocol.md`
 - Test: `tests/test_designer_support.py`
 
 **Interfaces:**
-- Produces: `hardware = {manufacturer: str, model: str, screen: {width_dp: int, height_dp: int, density: float, insets: {top, bottom, left, right: int}}}` (all strings ≤ 64 chars, numbers 0-10000); WS `call_bridge/designer/favorites/get` → `list[str]`, `call_bridge/designer/favorites/save {favorites: list[str] (≤ 50 ids, ≤ 64 chars)}` → `list[str]`, admin only.
+- Produces: `hardware = {manufacturer: str, model: str, screen: {width_dp: int, height_dp: int, density: float, insets: {top, bottom, left, right: int}}}` (all strings ≤ 64 chars, numbers 0-10000); WS `calltrigger/designer/favorites/get` → `list[str]`, `calltrigger/designer/favorites/save {favorites: list[str] (≤ 50 ids, ≤ 64 chars)}` → `list[str]`, admin only.
 
 - [ ] **Step 1: Write the failing tests** — `test_register_with_hardware_listed` (devices/list shows it), `test_favorites_saved` (save, get, survives reload of the store), `test_favorites_admin_only`.
 - [ ] **Step 2: Run** — FAIL.
@@ -169,7 +169,7 @@ Behaviour (from the prototype, all verified there): palette of 12 blocks (click 
 
 **Interfaces:**
 - Consumes: `selectorEntries`, `searchModels` (Task 6); WS favourites (Task 3).
-- Produces: `cb-model-change` `{model}`; favourites saved through `call_bridge/designer/favorites/save`.
+- Produces: `cb-model-change` `{model}`; favourites saved through `calltrigger/designer/favorites/save`.
 
 - [ ] **Step 1:** Implement with `ha-dialog`, `ha-textfield`/selectors.
 - [ ] **Step 2:** Verify on HA 2026.8: a registered device with `hardware.model` `SM-A566B` appears as "<name> · Galaxy A56"; starring iPhone SE puts it in the list after reload.
@@ -206,7 +206,7 @@ Behaviour (from the prototype, all verified there): palette of 12 blocks (click 
 ### Task 12: Hardware reported at registration
 
 **Files:**
-- Modify: `app/modules/call-bridge-native/android/src/main/java/it/studiobts/callbridge/calls/CallBridgeNativeModule.kt` (`deviceModel(): {manufacturer, model}` from `Build`), `app/modules/call-bridge-native/src/index.ts`, `app/src/device/registration.ts` (send `hardware` with `Dimensions` dp, `PixelRatio`, safe area insets)
+- Modify: `app/modules/calltrigger-native/android/src/main/java/app/calltrigger/calls/CallTriggerNativeModule.kt` (`deviceModel(): {manufacturer, model}` from `Build`), `app/modules/calltrigger-native/src/index.ts`, `app/src/device/registration.ts` (send `hardware` with `Dimensions` dp, `PixelRatio`, safe area insets)
 
 - [ ] **Step 1:** Implement; typecheck.
 - [ ] **Step 2:** Push; the Android build succeeds; after installing, `devices/list` shows the A56 hardware (`SM-A566B`).

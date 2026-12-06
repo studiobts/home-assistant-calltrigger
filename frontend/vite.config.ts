@@ -4,11 +4,11 @@ import { defineConfig } from "vite";
 export default defineConfig({
   build: {
     lib: {
-      entry: "src/call-bridge-panel.ts",
+      entry: "src/calltrigger-panel.ts",
       formats: ["es"],
-      fileName: () => "call-bridge-panel.js",
+      fileName: () => "calltrigger-panel.js",
     },
-    outDir: "../custom_components/call_bridge/frontend",
+    outDir: "../custom_components/calltrigger/frontend",
     emptyOutDir: true,
     target: "es2022",
     minify: true,

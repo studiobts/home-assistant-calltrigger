@@ -23,7 +23,7 @@ NONCE_SIZE = 12
 
 def associated_data(kind: str) -> bytes:
     """Return the associated data used for a message kind."""
-    return f"call_bridge:v1:{kind}".encode()
+    return f"calltrigger:v1:{kind}".encode()
 
 
 def encrypt_payload(key_b64: str, kind: str, payload: dict[str, Any]) -> str:

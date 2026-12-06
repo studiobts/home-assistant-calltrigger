@@ -154,7 +154,7 @@ const LABELS: Record<string, string> = {
 };
 
 const HELPERS: Record<string, string> = {
-  template: "Home Assistant template, rendered when the call starts with the variables of call_bridge.trigger_call.",
+  template: "Home Assistant template, rendered when the call starts with the variables of calltrigger.trigger_call.",
   requires_code: "The code typed on the phone is available to the actions as {{ code }}.",
   state: "Shows only the entities in this state when the call starts, e.g. on or open.",
 };

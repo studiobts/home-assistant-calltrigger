@@ -12,15 +12,15 @@ from .const import DOMAIN
 from .devices import DeviceManager
 from .pairing import PairingCodes
 from .relay import RelayClient
-from .store import CallBridgeStore
+from .store import CallTriggerStore
 from .triggers import TriggerManager
 
 
 @dataclass
-class CallBridgeData:
+class CallTriggerData:
     """Everything the integration needs while it is loaded."""
 
-    store: CallBridgeStore
+    store: CallTriggerStore
     relay: RelayClient
     devices: DeviceManager
     calls: CallManager
@@ -28,12 +28,12 @@ class CallBridgeData:
     pairing: PairingCodes
 
 
-type CallBridgeConfigEntry = ConfigEntry[CallBridgeData]
+type CallTriggerConfigEntry = ConfigEntry[CallTriggerData]
 
 
-def get_runtime(hass: HomeAssistant) -> CallBridgeData | None:
+def get_runtime(hass: HomeAssistant) -> CallTriggerData | None:
     """Return the runtime data of the loaded entry, if any."""
-    entries: list[CallBridgeConfigEntry] = hass.config_entries.async_loaded_entries(
+    entries: list[CallTriggerConfigEntry] = hass.config_entries.async_loaded_entries(
         DOMAIN
     )
     return entries[0].runtime_data if entries else None

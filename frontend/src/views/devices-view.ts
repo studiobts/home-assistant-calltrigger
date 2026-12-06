@@ -86,7 +86,7 @@ export class CbDevicesView extends LitElement {
         <h2>Devices</h2>
         <p class="hint">
           Phones appear here once paired: with the QR code below, or by logging in to this Home
-          Assistant from the Call Bridge app.
+          Assistant from the CallTrigger app.
         </p>
         <cb-pairing-card .hass=${this.hass} .users=${this.users}></cb-pairing-card>
         ${this.devices.length === 0

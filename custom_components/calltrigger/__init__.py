@@ -1,4 +1,4 @@
-"""Call Bridge: turn Home Assistant events into phone calls.
+"""CallTrigger: turn Home Assistant events into phone calls.
 
 Setup flow:
 - ``async_setup`` registers what must exist once per Home Assistant run:
@@ -25,9 +25,9 @@ from .devices import DeviceManager
 from .pairing import PairingCodes
 from .panel import async_register_panel, async_register_static_path, async_remove_panel
 from .relay import RelayClient
-from .runtime import CallBridgeConfigEntry, CallBridgeData
+from .runtime import CallTriggerConfigEntry, CallTriggerData
 from .services import async_setup_services
-from .store import CallBridgeStore
+from .store import CallTriggerStore
 from .triggers import TriggerManager
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -44,9 +44,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: CallBridgeConfigEntry) -> bool:
-    """Start Call Bridge."""
-    store = CallBridgeStore(hass)
+async def async_setup_entry(hass: HomeAssistant, entry: CallTriggerConfigEntry) -> bool:
+    """Start CallTrigger."""
+    store = CallTriggerStore(hass)
     await store.async_load()
 
     relay = RelayClient(hass)
@@ -62,7 +62,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CallBridgeConfigEntry) -
         )
 
     triggers = TriggerManager(hass, on_trigger)
-    entry.runtime_data = CallBridgeData(
+    entry.runtime_data = CallTriggerData(
         store, relay, devices, calls, triggers, PairingCodes(hass)
     )
 
@@ -91,12 +91,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: CallBridgeConfigEntry) -
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: CallBridgeConfigEntry) -> bool:
-    """Stop Call Bridge. The ``async_on_unload`` callbacks do the rest."""
+async def async_unload_entry(hass: HomeAssistant, entry: CallTriggerConfigEntry) -> bool:
+    """Stop CallTrigger. The ``async_on_unload`` callbacks do the rest."""
     async_remove_panel(hass)
     return True
 
 
-async def async_remove_entry(hass: HomeAssistant, entry: CallBridgeConfigEntry) -> None:
+async def async_remove_entry(hass: HomeAssistant, entry: CallTriggerConfigEntry) -> None:
     """Delete the stored configuration when the integration is removed."""
-    await CallBridgeStore(hass).async_remove()
+    await CallTriggerStore(hass).async_remove()

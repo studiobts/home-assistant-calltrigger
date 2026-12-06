@@ -1,7 +1,7 @@
-"""Config flow for Call Bridge.
+"""Config flow for CallTrigger.
 
 The config entry only enables the integration: there is nothing to configure
-here. Everything else is managed from the Call Bridge panel. Only one entry is
+here. Everything else is managed from the CallTrigger panel. Only one entry is
 allowed (``single_config_entry`` in the manifest).
 """
 
@@ -14,8 +14,8 @@ from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from .const import DOMAIN, PANEL_TITLE
 
 
-class CallBridgeConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Handle the creation of the single Call Bridge entry."""
+class CallTriggerConfigFlow(ConfigFlow, domain=DOMAIN):
+    """Handle the creation of the single CallTrigger entry."""
 
     VERSION = 1
 
