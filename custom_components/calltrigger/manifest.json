@@ -5,10 +5,10 @@
   "codeowners": ["@studiobts"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
-  "documentation": "https://github.com/studiobts/home-assistant-call-bridge",
+  "documentation": "https://github.com/studiobts/home-assistant-calltrigger",
   "integration_type": "service",
   "iot_class": "cloud_push",
-  "issue_tracker": "https://github.com/studiobts/home-assistant-call-bridge/issues",
+  "issue_tracker": "https://github.com/studiobts/home-assistant-calltrigger/issues",
   "requirements": [],
   "single_config_entry": true,
   "version": "0.7.0"

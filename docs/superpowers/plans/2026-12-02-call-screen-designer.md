@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-02-call-screen-designer-design.md` (same repository). Prototype: https://claude.ai/artifact/CNLDk7yugRQzh3vSkJ1ETG (source: `/home/claude/work/designer-demo/index.html`).
 
-Repositories: integration `/home/claude/home-assistant-call-bridge` (paths below without prefix), app `/home/claude/calltrigger` (paths prefixed `app/`).
+Repositories: integration `/home/claude/home-assistant-calltrigger` (paths below without prefix), app `/home/claude/app-calltrigger` (paths prefixed `app/`).
 
 ## Global Constraints
 
