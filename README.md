@@ -157,7 +157,7 @@ when the call starts (data sources); buttons run their action. Both are
 created and removed with their blocks.
 
 Forms use the Home Assistant form elements (`ha-form`, `ha-selector`).
-Tested with Home Assistant 2026.2, 2026.8 and 2026.11.
+Requires Home Assistant 2026.3 or later. Tested with 2026.8 and 2026.11.
 
 ## Cameras
 
