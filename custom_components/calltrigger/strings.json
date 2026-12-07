@@ -2,11 +2,11 @@
   "config": {
     "step": {
       "user": {
-        "description": "Enable Call Bridge. Calls, devices and screens are configured from the Call Bridge panel in the sidebar."
+        "description": "Enable CallTrigger. Calls, devices and screens are configured from the CallTrigger panel in the sidebar."
       }
     },
     "abort": {
-      "single_instance_allowed": "Already configured. Only a single configuration possible."
+      "single_instance_allowed": "[%key:common::config_flow::abort::single_instance_allowed%]"
     }
   },
   "services": {
@@ -16,7 +16,7 @@
       "fields": {
         "call_id": {
           "name": "Call",
-          "description": "ID of the call defined in the Call Bridge panel."
+          "description": "ID of the call defined in the CallTrigger panel."
         },
         "variables": {
           "name": "Variables",
@@ -34,14 +34,14 @@
       "fields": {
         "call_id": {
           "name": "Call",
-          "description": "ID of the call defined in the Call Bridge panel."
+          "description": "ID of the call defined in the CallTrigger panel."
         }
       }
     }
   },
   "exceptions": {
     "not_loaded": {
-      "message": "Call Bridge is not loaded."
+      "message": "CallTrigger is not loaded."
     },
     "unknown_call": {
       "message": "Unknown call: {call_id}."

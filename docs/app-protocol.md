@@ -2,21 +2,21 @@
 
 Contract between the integration and the mobile app. The app talks to Home
 Assistant over its standard WebSocket API, authenticated with the user's
-OAuth tokens. All commands below are prefixed with `call_bridge/`.
+OAuth tokens. All commands below are prefixed with `calltrigger/`.
 
 ## Pairing
 
 The app logs in to Home Assistant (OAuth or a long-lived token), or scans the
 QR code of the panel (since 0.6.0): Devices, "Pair a new phone". The admin
 chooses the Home Assistant user the phone acts as (default: themselves); the
-QR is the link `callbridge://pair?url=<external address>&code=<code>`, with a
+QR is the link `calltrigger://pair?url=<external address>&code=<code>`, with a
 random code valid 10 minutes and usable once. The app exchanges it:
 
-`POST /api/call_bridge/pair` (no authentication) `{"code", "name"}` →
+`POST /api/calltrigger/pair` (no authentication) `{"code", "name"}` →
 `{"access_token"}`, a long-lived access token of that user named
-"Call Bridge: <name> (<date>)", revocable in the user's profile. A wrong or
+"CallTrigger: <name> (<date>)", revocable in the user's profile. A wrong or
 expired code answers 401 and counts as a failed login (IP ban, if enabled).
-The admin command `call_bridge/pairing/create` `{user_id?}` returns
+The admin command `calltrigger/pairing/create` `{user_id?}` returns
 `{url, link, expires_at}`; it fails with `no_external_url` when Home Assistant
 has no external address (or Home Assistant Cloud).
 
@@ -82,7 +82,7 @@ Pushes arrive through FCM (Android only: iOS is not implemented yet) with
 
 ```
 payload = base64( nonce[12] || AES-256-GCM(key, json, aad) )
-aad     = "call_bridge:v1:<kind>"
+aad     = "calltrigger:v1:<kind>"
 ```
 
 | Kind | Payload |
@@ -104,7 +104,7 @@ aad     = "call_bridge:v1:<kind>"
 
 A call contains `id`, `definition_id`, `state`, `started_at`, `ended_at`,
 `device_ids`, `answered_by`, `variables`, `overrides` and `data` (results of
-the data sources; snapshots as `{"url": "/api/call_bridge/image/..."}`,
+the data sources; snapshots as `{"url": "/api/calltrigger/image/..."}`,
 fetched with the user's bearer token).
 
 Error codes: `unauthorized` (unknown, foreign or revoked device),

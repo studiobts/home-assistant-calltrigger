@@ -7,8 +7,8 @@ import copy
 import pytest
 import voluptuous as vol
 
-from custom_components.call_bridge.const import DOMAIN
-from custom_components.call_bridge.screens import SCREENS_SCHEMA, iter_elements
+from custom_components.calltrigger.const import DOMAIN
+from custom_components.calltrigger.screens import SCREENS_SCHEMA, iter_elements
 from homeassistant.core import HomeAssistant
 
 from .conftest import DOORBELL

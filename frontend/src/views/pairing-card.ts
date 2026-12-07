@@ -85,7 +85,7 @@ export class CbPairingCard extends LitElement {
     return html`
       <div class="qr">${selector(this.hass, { qr_code: { data: pairing.link, scale: 6, error_correction_level: "medium" } }, undefined, () => undefined)}</div>
       <p class="muted">
-        Open Call Bridge on the phone and choose "Scan the QR code". The code works once, for
+        Open CallTrigger on the phone and choose "Scan the QR code". The code works once, for
         ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} more. Home Assistant address:
         ${pairing.url}
       </p>

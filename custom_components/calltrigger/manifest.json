@@ -1,6 +1,6 @@
 {
-  "domain": "call_bridge",
-  "name": "Call Bridge",
+  "domain": "calltrigger",
+  "name": "CallTrigger",
   "after_dependencies": ["camera"],
   "codeowners": ["@studiobts"],
   "config_flow": true,

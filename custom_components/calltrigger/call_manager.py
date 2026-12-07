@@ -46,7 +46,7 @@ from .const import (
 from .devices import DeviceManager
 from .models import ActionConfig, Call, CallDefinition, CallState, Device
 from .relay import RelayClient
-from .store import CallBridgeStore
+from .store import CallTriggerStore
 from .validation import async_validate_sequence
 
 _LOGGER = logging.getLogger(__name__)
@@ -68,7 +68,7 @@ class CallManager:
     def __init__(
         self,
         hass: HomeAssistant,
-        store: CallBridgeStore,
+        store: CallTriggerStore,
         devices: DeviceManager,
         relay: RelayClient,
     ) -> None:
@@ -285,7 +285,7 @@ class CallManager:
 
         Variables available to its templates: ``code`` (typed in the app),
         ``call`` (the call, including its collected data) and the variables
-        passed to ``call_bridge.trigger_call``.
+        passed to ``calltrigger.trigger_call``.
         """
         key = (call.definition_id, action["id"])
         sequence = action.get("sequence", [])

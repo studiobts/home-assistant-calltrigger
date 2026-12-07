@@ -14,16 +14,16 @@ import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 from ..const import DOMAIN, PAIR_LINK, PROTOCOL_VERSION
-from ..runtime import CallBridgeData, get_runtime
+from ..runtime import CallTriggerData, get_runtime
 from ..validation import InvalidDefinition, async_validate_definition
 
 
 def _runtime(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
-) -> CallBridgeData | None:
+) -> CallTriggerData | None:
     data = get_runtime(hass)
     if data is None:
-        connection.send_error(msg["id"], "not_loaded", "Call Bridge is not loaded")
+        connection.send_error(msg["id"], "not_loaded", "CallTrigger is not loaded")
     return data
 
 

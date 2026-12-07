@@ -9,7 +9,7 @@ import type {
   Settings,
 } from "./types";
 
-const P = "call_bridge";
+const P = "calltrigger";
 
 export const api = {
   info: (hass: HomeAssistant) =>

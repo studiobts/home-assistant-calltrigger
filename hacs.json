@@ -1,5 +1,5 @@
 {
-  "name": "Call Bridge",
+  "name": "CallTrigger",
   "homeassistant": "2026.2.0",
   "render_readme": true
 }

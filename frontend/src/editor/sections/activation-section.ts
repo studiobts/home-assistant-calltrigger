@@ -17,7 +17,7 @@ export class CbActivationSection extends SectionBase {
           { automation_only: automationOnly },
           { automation_only: "Start this call only from automations" },
           (v) => this.patch({ options: { ...d.options, automation_only: v.automation_only ?? false } }),
-          { automation_only: "No triggers here: an automation calls call_bridge.trigger_call when needed." },
+          { automation_only: "No triggers here: an automation calls calltrigger.trigger_call when needed." },
         )}
 
         ${automationOnly
@@ -41,7 +41,7 @@ export class CbActivationSection extends SectionBase {
           The call can always be started from an automation or a script too; the conditions above
           do not apply then.
         </p>
-        <pre>action: call_bridge.trigger_call
+        <pre>action: calltrigger.trigger_call
 data:
   call_id: ${d.id}
   variables: {}        # optional, used by the templates

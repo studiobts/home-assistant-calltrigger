@@ -1,1 +1,1 @@
-"""Tests for the Call Bridge integration."""
+"""Tests for the CallTrigger integration."""

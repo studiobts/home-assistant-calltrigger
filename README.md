@@ -1,6 +1,6 @@
-# Call Bridge for Home Assistant
+# CallTrigger for Home Assistant
 
-Turns Home Assistant events into **phone calls** on the Call Bridge mobile app:
+Turns Home Assistant events into **phone calls** on the CallTrigger mobile app:
 full-screen ringing, a configurable screen (stream, snapshot, texts, entity
 states) and quick actions (open the door, disarm the alarm, ...).
 
@@ -13,9 +13,9 @@ services already available in Home Assistant.
 ## Installation
 
 1. Add this repository to HACS as a custom repository (category: Integration).
-2. Install **Call Bridge** and restart Home Assistant.
-3. Settings → Devices & services → Add integration → **Call Bridge**.
-4. Open the **Call Bridge** panel in the sidebar (admins only).
+2. Install **CallTrigger** and restart Home Assistant.
+3. Settings → Devices & services → Add integration → **CallTrigger**.
+4. Open the **CallTrigger** panel in the sidebar (admins only).
 
 There is a single config entry and it has no options: everything is
 configured from the panel.
@@ -23,7 +23,7 @@ configured from the panel.
 ## How it works
 
 ```
-Home Assistant triggers + conditions   or   call_bridge.trigger_call
+Home Assistant triggers + conditions   or   calltrigger.trigger_call
         │
         ▼
   call manager ──► collects data (snapshots, templates, active entities)
@@ -47,7 +47,7 @@ Home Assistant triggers + conditions   or   call_bridge.trigger_call
 ## Services
 
 ```yaml
-action: call_bridge.trigger_call
+action: calltrigger.trigger_call
 data:
   call_id: front_door
   variables:            # available to the templates of the call
@@ -57,7 +57,7 @@ data:
 ```
 
 ```yaml
-action: call_bridge.cancel_call
+action: calltrigger.cancel_call
 data:
   call_id: front_door
 ```
@@ -67,19 +67,19 @@ automation calls `trigger_call`, the automation decides.
 
 ## Events
 
-`call_bridge_call_started`, `call_bridge_call_answered`,
-`call_bridge_call_declined`, `call_bridge_call_missed`,
-`call_bridge_call_ended`, `call_bridge_action_executed`.
+`calltrigger_call_started`, `calltrigger_call_answered`,
+`calltrigger_call_declined`, `calltrigger_call_missed`,
+`calltrigger_call_ended`, `calltrigger_action_executed`.
 
 ## Repository layout
 
 ```
-custom_components/call_bridge/
+custom_components/calltrigger/
 ├── __init__.py          # setup and teardown
 ├── config_flow.py       # single, empty config entry
 ├── const.py
 ├── models.py            # definitions (dicts), devices and calls
-├── store.py             # persistent storage (.storage/call_bridge)
+├── store.py             # persistent storage (.storage/calltrigger)
 ├── triggers.py          # triggers and conditions (Home Assistant helpers)
 ├── validation.py        # checks a definition before saving it
 ├── data_sources.py      # data collected when a call starts
@@ -204,7 +204,7 @@ python -m venv .venv && . .venv/bin/activate
 pip install -r requirements_test.txt ruff
 ruff check . && pytest
 
-# Panel (the build is written to custom_components/call_bridge/frontend)
+# Panel (the build is written to custom_components/calltrigger/frontend)
 cd frontend && npm ci && npm run build
 ```
 

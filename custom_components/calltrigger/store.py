@@ -1,6 +1,6 @@
 """Persistent storage of call definitions and paired devices.
 
-Everything configured from the panel lives here (``.storage/call_bridge``),
+Everything configured from the panel lives here (``.storage/calltrigger``),
 not in the config entry.
 """
 
@@ -19,7 +19,7 @@ from .models import CallDefinition, Device
 SAVE_DELAY = 1
 
 
-class CallBridgeStore:
+class CallTriggerStore:
     """In-memory copy of the stored data, saved with a short delay."""
 
     def __init__(self, hass: HomeAssistant) -> None:

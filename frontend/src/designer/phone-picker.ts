@@ -13,7 +13,7 @@ const OTHERS = "others";
 
 let favoritesCache: Promise<string[]> | undefined;
 const loadFavorites = (hass: HomeAssistant): Promise<string[]> =>
-  (favoritesCache ??= hass.callWS<string[]>({ type: "call_bridge/designer/favorites/get" }));
+  (favoritesCache ??= hass.callWS<string[]>({ type: "calltrigger/designer/favorites/get" }));
 
 /** The model of a selector value (`device:<id>` or `model:<id>`). */
 export const resolvePhone = (value: string, devices: Device[], favorites: string[]): PhoneModel => {
@@ -95,7 +95,7 @@ export class CbPhonePicker extends LitElement {
       ? this._favorites.filter((id) => id !== model.id)
       : [...this._favorites, model.id];
     this._favorites = favorites;
-    favoritesCache = this.hass.callWS<string[]>({ type: "call_bridge/designer/favorites/save", favorites });
+    favoritesCache = this.hass.callWS<string[]>({ type: "calltrigger/designer/favorites/save", favorites });
     this._favorites = await favoritesCache;
   }
 

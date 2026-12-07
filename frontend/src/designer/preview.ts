@@ -3,7 +3,7 @@
 // from Home Assistant: live streams, camera pictures, entity states and
 // rendered templates.
 //
-// Sizes mirror the app (call-bridge/src/screens/CallScreen.tsx and
+// Sizes mirror the app (calltrigger/src/screens/CallScreen.tsx and
 // src/render): change both together.
 
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";

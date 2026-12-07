@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "description": "Abilita Call Bridge. Chiamate, dispositivi e schermate si configurano dal pannello Call Bridge nella barra laterale."
+        "description": "Abilita CallTrigger. Chiamate, dispositivi e schermate si configurano dal pannello CallTrigger nella barra laterale."
       }
     },
     "abort": {
@@ -16,7 +16,7 @@
       "fields": {
         "call_id": {
           "name": "Chiamata",
-          "description": "ID della chiamata definita nel pannello Call Bridge."
+          "description": "ID della chiamata definita nel pannello CallTrigger."
         },
         "variables": {
           "name": "Variabili",
@@ -34,14 +34,14 @@
       "fields": {
         "call_id": {
           "name": "Chiamata",
-          "description": "ID della chiamata definita nel pannello Call Bridge."
+          "description": "ID della chiamata definita nel pannello CallTrigger."
         }
       }
     }
   },
   "exceptions": {
     "not_loaded": {
-      "message": "Call Bridge non è caricato."
+      "message": "CallTrigger non è caricato."
     },
     "unknown_call": {
       "message": "Chiamata sconosciuta: {call_id}."

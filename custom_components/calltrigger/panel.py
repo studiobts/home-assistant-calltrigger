@@ -19,7 +19,7 @@ from .const import (
 )
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
-PANEL_FILE = "call-bridge-panel.js"
+PANEL_FILE = "calltrigger-panel.js"
 
 
 async def async_register_static_path(hass: HomeAssistant) -> None:

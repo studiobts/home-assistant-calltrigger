@@ -1,4 +1,4 @@
-"""Data models of Call Bridge.
+"""Data models of CallTrigger.
 
 Call definitions are kept as plain dicts: they are produced by the panel, stored
 as they are and sent to the app as they are. Their full shape is described by

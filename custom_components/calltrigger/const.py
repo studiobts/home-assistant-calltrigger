@@ -1,40 +1,40 @@
-"""Constants for the Call Bridge integration."""
+"""Constants for the CallTrigger integration."""
 
 from __future__ import annotations
 
 from typing import Final
 
-DOMAIN: Final = "call_bridge"
+DOMAIN: Final = "calltrigger"
 
 # Version of the protocol spoken between the integration and the mobile app.
 # Bump it on every breaking change of the WebSocket API or of the config schema.
 PROTOCOL_VERSION: Final = 1
 
-# Persistent storage (.storage/call_bridge).
+# Persistent storage (.storage/calltrigger).
 STORAGE_KEY: Final = DOMAIN
 STORAGE_VERSION: Final = 1
 
 # Push relay (Firebase Cloud Functions). The URL is a constant on purpose:
 # it must not be configurable, so a tampered config cannot redirect pushes.
-RELAY_URL: Final = "https://call-bridge-for-home-assistant.web.app/api"
+RELAY_URL: Final = "https://calltrigger-app.web.app/api"
 
 # Plans a phone reports (decided by the app and the relay, see the app's
 # docs/free-plan.md). Only shown in the panel: the app applies the limits.
 PLANS: Final = ("free", "trial", "pro")
 
 # Frontend panel.
-PANEL_URL_PATH: Final = "call-bridge"
-PANEL_ELEMENT: Final = "call-bridge-panel"
-PANEL_TITLE: Final = "Call Bridge"
+PANEL_URL_PATH: Final = "calltrigger"
+PANEL_ELEMENT: Final = "calltrigger-panel"
+PANEL_TITLE: Final = "CallTrigger"
 PANEL_ICON: Final = "mdi:phone-ring"
-FRONTEND_STATIC_URL: Final = "/call_bridge_static"
+FRONTEND_STATIC_URL: Final = "/calltrigger_static"
 
 # Authenticated view serving call snapshots.
 IMAGE_URL: Final = f"/api/{DOMAIN}/image/{{call_id}}/{{source_id}}"
 # Exchange of a pairing code (QR) for an access token, by the app.
 PAIR_URL: Final = f"/api/{DOMAIN}/pair"
 # Link of the pairing QR, opened by the app.
-PAIR_LINK: Final = "callbridge://pair"
+PAIR_LINK: Final = "calltrigger://pair"
 
 # Settings of the whole installation, sent to every phone with its config.
 # Empty buffer values: the player defaults. WebRTC port: the one of the go2rtc

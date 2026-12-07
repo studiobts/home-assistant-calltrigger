@@ -62,7 +62,7 @@ class PairingCodes:
         stamp = dt_util.now().strftime("%Y-%m-%d %H:%M:%S")
         refresh_token = await self._hass.auth.async_create_refresh_token(
             user,
-            client_name=f"Call Bridge: {phone_name} ({stamp})",
+            client_name=f"CallTrigger: {phone_name} ({stamp})",
             client_icon="mdi:cellphone-sound",
             token_type=TOKEN_TYPE_LONG_LIVED_ACCESS_TOKEN,
             access_token_expiration=TOKEN_LIFETIME,

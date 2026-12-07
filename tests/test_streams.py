@@ -5,8 +5,8 @@ from __future__ import annotations
 import copy
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from custom_components.call_bridge import streams
-from custom_components.call_bridge.const import DOMAIN
+from custom_components.calltrigger import streams
+from custom_components.calltrigger.const import DOMAIN
 from homeassistant.components.camera import CameraEntityFeature
 from homeassistant.core import HomeAssistant
 

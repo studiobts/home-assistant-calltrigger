@@ -1,4 +1,4 @@
-"""End-to-end tests of Call Bridge on a test Home Assistant instance."""
+"""End-to-end tests of CallTrigger on a test Home Assistant instance."""
 
 from __future__ import annotations
 
@@ -12,13 +12,13 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
-from custom_components.call_bridge.const import (
+from custom_components.calltrigger.const import (
     DOMAIN,
     EVENT_CALL_ANSWERED,
     EVENT_CALL_MISSED,
     PANEL_URL_PATH,
 )
-from custom_components.call_bridge.security.crypto import (
+from custom_components.calltrigger.security.crypto import (
     decrypt_payload,
     encrypt_payload,
 )
@@ -428,7 +428,7 @@ async def test_known_device_registers_again_silently(
     ]["config_version"]
 
     with patch(
-        "custom_components.call_bridge.triggers.TriggerManager.async_update"
+        "custom_components.calltrigger.triggers.TriggerManager.async_update"
     ) as update_triggers:
         response = await _register(admin, DEVICE_A, new_key())
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=10))
@@ -450,7 +450,7 @@ async def test_get_home_and_delete_releases_the_slot(
 
     await _register(admin, DEVICE_A, new_key())
     with patch(
-        "custom_components.call_bridge.relay.RelayClient.async_release_slot"
+        "custom_components.calltrigger.relay.RelayClient.async_release_slot"
     ) as release:
         response = await _cmd(admin, type=f"{DOMAIN}/devices/delete", device_id=DEVICE_A)
         assert response["success"]
