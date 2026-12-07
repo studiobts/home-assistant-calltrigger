@@ -16,7 +16,7 @@ STORAGE_VERSION: Final = 1
 
 # Push relay (Firebase Cloud Functions). The URL is a constant on purpose:
 # it must not be configurable, so a tampered config cannot redirect pushes.
-RELAY_URL: Final = "https://call-bridge-for-home-assistant.web.app/api"
+RELAY_URL: Final = "https://calltrigger-app.web.app/api"
 
 # Plans a phone reports (decided by the app and the relay, see the app's
 # docs/free-plan.md). Only shown in the panel: the app applies the limits.
