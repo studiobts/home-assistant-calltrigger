@@ -14,6 +14,7 @@ from typing import Any
 import aiohttp
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import instance_id
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import PROTOCOL_VERSION, RELAY_URL
@@ -30,6 +31,7 @@ class RelayClient:
 
     def __init__(self, hass: HomeAssistant) -> None:
         """Initialize the client."""
+        self._hass = hass
         self._session = async_get_clientsession(hass)
 
     async def async_push(
@@ -39,6 +41,9 @@ class RelayClient:
         body = {
             "protocol_version": PROTOCOL_VERSION,
             "relay_token": device.relay_token,
+            # Instance id, as for the slots: the relay keeps the time of the
+            # last push of each phone in each home (support dashboard).
+            "home": await instance_id.async_get(self._hass),
             "kind": kind,
             "priority": "high" if high_priority else "normal",
             "payload": encrypt_payload(device.encryption_key, kind, payload),
