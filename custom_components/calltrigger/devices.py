@@ -24,6 +24,7 @@ class DeviceManager:
         self, hass: HomeAssistant, store: CallTriggerStore, relay: RelayClient
     ) -> None:
         """Initialize the manager."""
+        self._hass = hass
         self._store = store
         self._relay = relay
         # Several quick edits in the panel produce a single push.
@@ -56,17 +57,22 @@ class DeviceManager:
         app_version: str,
         relay_token: str,
         encryption_key: str,
+        refresh_token_id: str,
         plan: str,
         hardware: dict[str, Any] | None,
     ) -> Device:
         """Create or update a device on behalf of ``user_id``.
 
         The caller must have already checked that ``device_id`` is free or
-        belongs to ``user_id`` and is not revoked.
+        belongs to ``user_id`` and is not revoked, and that the pairing token
+        is not used by another device.
         Only a new device counts as a configuration change.
         """
         now = dt_util.utcnow().isoformat()
         previous = self._store.devices.get(device_id)
+        if previous and previous.refresh_token_id != refresh_token_id:
+            # The phone has been paired again: its old token is useless.
+            self._async_remove_token(previous.refresh_token_id)
         device = Device(
             id=device_id,
             user_id=user_id,
@@ -76,6 +82,7 @@ class DeviceManager:
             app_version=app_version,
             relay_token=relay_token,
             encryption_key=encryption_key,
+            refresh_token_id=refresh_token_id,
             plan=plan,
             hardware=hardware,
             registered_at=previous.registered_at if previous else now,
@@ -107,26 +114,41 @@ class DeviceManager:
 
     @callback
     def async_revoke(self, device_id: str) -> None:
-        """Revoke a device: it will not receive calls or run actions anymore."""
+        """Revoke a device: its token is deleted, so the phone loses every access
+        to Home Assistant; the device stays listed until it is deleted.
+        """
         device = self._store.devices[device_id]
         device.revoked = True
+        self._async_remove_token(device.refresh_token_id)
         self._store.async_set_device(device)
 
     @callback
     def async_delete(self, device_id: str) -> None:
-        """Delete a device."""
+        """Delete a device and its token: the phone must be paired again."""
+        if device := self._store.devices.get(device_id):
+            self._async_remove_token(device.refresh_token_id)
         self._store.async_delete_device(device_id)
+
+    @callback
+    def _async_remove_token(self, token_id: str) -> None:
+        """Delete a pairing token (it closes the connections made with it)."""
+        if refresh_token := self._hass.auth.async_get_refresh_token(token_id):
+            self._hass.auth.async_remove_refresh_token(refresh_token)
+        self._store.async_discard_pairing_token(token_id)
 
     def resolve_targets(self, targets: TargetsConfig | None) -> list[Device]:
         """Return the active devices selected by ``targets``.
 
-        Empty targets select every active device.
+        ``all`` selects every active device; otherwise only the listed devices
+        and the devices of the listed users ring.
         """
         devices = [d for d in self._store.devices.values() if not d.revoked]
-        device_ids = set((targets or {}).get("device_ids", []))
-        user_ids = set((targets or {}).get("user_ids", []))
-        if not device_ids and not user_ids:
+        if not targets:
+            return []
+        if targets.get("all"):
             return devices
+        device_ids = set(targets.get("device_ids", []))
+        user_ids = set(targets.get("user_ids", []))
         return [d for d in devices if d.id in device_ids or d.user_id in user_ids]
 
     def definitions_for(self, device: Device) -> list[CallDefinition]:

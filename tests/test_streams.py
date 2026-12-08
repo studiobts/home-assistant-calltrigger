@@ -60,7 +60,7 @@ async def test_streams_start_with_the_call(
     admin = await hass_ws_client(hass)
     definition = _definition()
     definition["ring"]["escalation"] = {
-        "targets": {"device_ids": [], "user_ids": []},
+        "targets": {"all": True, "device_ids": [], "user_ids": []},
         "timeout": 10,
     }
     await _cmd(admin, type=f"{DOMAIN}/definitions/save", definition=definition)

@@ -65,9 +65,12 @@ const activation = async (hass: HomeAssistant, d: CallDefinition): Promise<Probl
 };
 
 const recipients = (d: CallDefinition): Problems => {
-  const { ring } = d;
+  const { ring, targets } = d;
   const escalation = ring.escalation;
   return [
+    ...(targets.all || targets.device_ids.length || targets.user_ids.length
+      ? []
+      : ["Choose who receives the call: every paired device, devices or users."]),
     ...((ring.timeout ?? 0) >= 5 ? [] : ["The ring timeout must be at least 5 seconds."]),
     ...(ring.cooldown === undefined || ring.cooldown < 0 ? ["Set the cooldown (0 for none)."] : []),
     ...(escalation && !escalation.targets.device_ids.length && !escalation.targets.user_ids.length

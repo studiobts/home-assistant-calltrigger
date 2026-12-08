@@ -37,14 +37,41 @@ def pushes() -> list[dict[str, Any]]:
 
 
 @pytest.fixture
-async def setup_integration(hass: HomeAssistant, pushes: list) -> MockConfigEntry:
-    """Set up CallTrigger with one config entry."""
+async def setup_integration(
+    hass: HomeAssistant,
+    pushes: list,
+    hass_access_token: str,
+    hass_read_only_access_token: str,
+) -> MockConfigEntry:
+    """Set up CallTrigger with one config entry.
+
+    The tokens of the test users count as pairing tokens, so their WebSocket
+    clients act as paired phones (``test_pairing`` covers the real pairing).
+    """
     await async_setup_component(hass, "http", {})
     entry = MockConfigEntry(domain=DOMAIN, title="CallTrigger")
     entry.add_to_hass(hass)
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
+    for token in (hass_access_token, hass_read_only_access_token):
+        refresh_token = hass.auth.async_validate_access_token(token)
+        entry.runtime_data.store.pairing_tokens.add(refresh_token.id)
     return entry
+
+
+@pytest.fixture
+def paired_client(hass: HomeAssistant, hass_ws_client, hass_admin_user):
+    """Return a factory of WebSocket clients of phones paired with the QR."""
+
+    async def make(user=None):
+        pairing = hass.config_entries.async_loaded_entries(DOMAIN)[
+            0
+        ].runtime_data.pairing
+        code, _ = pairing.async_create((user or hass_admin_user).id)
+        token = await pairing.async_exchange(code, "Phone")
+        return await hass_ws_client(hass, token)
+
+    return make
 
 
 def new_key() -> str:
@@ -61,7 +88,7 @@ DOORBELL = {
         {"trigger": "state", "entity_id": "binary_sensor.doorbell", "to": "on"}
     ],
     "conditions": [],
-    "targets": {"device_ids": [], "user_ids": []},
+    "targets": {"all": True, "device_ids": [], "user_ids": []},
     "ring": {"timeout": 30, "cooldown": 0},
     "data_sources": [
         {"id": "title", "kind": "template", "template": "Ring {{ who | default('') }}"}

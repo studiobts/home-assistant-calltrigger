@@ -35,9 +35,10 @@ export class SectionBase extends LitElement {
     return this.devices.filter((d) => !d.revoked).map((d) => [d.id, d.name]);
   }
 
-  /** Choices for the user pickers. */
+  /** Choices for the user pickers: only the users with a paired device. */
   protected get userOptions(): [string, string][] {
-    return this.users.map((u) => [u.id, u.name]);
+    const owners = new Set(this.devices.filter((d) => !d.revoked).map((d) => d.user_id));
+    return this.users.filter((u) => owners.has(u.id)).map((u) => [u.id, u.name]);
   }
 
   static override styles = [sharedStyles];

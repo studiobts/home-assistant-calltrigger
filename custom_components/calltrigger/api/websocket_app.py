@@ -1,8 +1,9 @@
 """WebSocket commands used by the mobile app.
 
 Security rules, applied to every command:
-- the connection must belong to a real (not system-generated) user;
-- a device can only be used by the user that registered it;
+- the connection must use a token created by the pairing (QR of the panel):
+  only phones an admin has paired can register and receive calls;
+- a device can only be used with the token it registered with;
 - revoked devices are rejected;
 - a call can only be handled by the devices it was sent to;
 - only actions declared in the call definition can run, as the device user.
@@ -41,6 +42,23 @@ def _encryption_key(value: str) -> str:
     return value
 
 
+def _paired(
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    data: CallTriggerData | None,
+) -> CallTriggerData | None:
+    """Return the runtime data if the connection uses a pairing token."""
+    if data is None:
+        connection.send_error(msg["id"], "not_loaded", "CallTrigger is not loaded")
+        return None
+    if connection.refresh_token_id not in data.store.pairing_tokens:
+        connection.send_error(
+            msg["id"], "not_paired", "Pair this phone with the QR code of the panel"
+        )
+        return None
+    return data
+
+
 type DeviceHandler = Callable[
     [
         HomeAssistant,
@@ -64,12 +82,10 @@ def device_command(
         connection: websocket_api.ActiveConnection,
         msg: dict[str, Any],
     ) -> None:
-        data = get_runtime(hass)
-        if data is None:
-            connection.send_error(msg["id"], "not_loaded", "CallTrigger is not loaded")
+        if (data := _paired(connection, msg, get_runtime(hass))) is None:
             return
         device = data.devices.get_active(msg["device_id"])
-        if device is None or device.user_id != connection.user.id:
+        if device is None or device.refresh_token_id != connection.refresh_token_id:
             connection.send_error(msg["id"], "unauthorized", "Unknown device")
             return
         try:
@@ -160,17 +176,17 @@ async def ws_register_device(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """Register a phone, or refresh its tokens and plan."""
+    if (data := _paired(connection, msg, get_runtime(hass))) is None:
+        return
     user = connection.user
-    if user.system_generated:
-        connection.send_error(msg["id"], "unauthorized", "Not allowed")
-        return
-    data = get_runtime(hass)
-    if data is None:
-        connection.send_error(msg["id"], "not_loaded", "CallTrigger is not loaded")
-        return
+    token_id = connection.refresh_token_id
     existing = data.devices.devices.get(msg["device_id"])
-    if existing and (existing.user_id != user.id or existing.revoked):
-        # Same error for both cases: a revoked device must be deleted from the
+    token_taken = any(
+        d.refresh_token_id == token_id and d.id != msg["device_id"]
+        for d in data.devices.devices.values()
+    )
+    if token_taken or (existing and (existing.user_id != user.id or existing.revoked)):
+        # Same error for every case: a revoked device must be deleted from the
         # panel before it can pair again.
         connection.send_error(msg["id"], "unauthorized", "Device not allowed")
         return
@@ -182,6 +198,7 @@ async def ws_register_device(
         app_version=msg["app_version"],
         relay_token=msg["relay_token"],
         encryption_key=msg["encryption_key"],
+        refresh_token_id=token_id,
         plan=msg["plan"],
         hardware=msg.get("hardware"),
     )
@@ -204,8 +221,7 @@ async def ws_get_home(
     The app reserves a place for the phone at the relay with it: the relay
     counts the phones of each home (see the app's docs/free-plan.md).
     """
-    if connection.user.system_generated:
-        connection.send_error(msg["id"], "unauthorized", "Not allowed")
+    if _paired(connection, msg, get_runtime(hass)) is None:
         return
     connection.send_result(
         msg["id"],

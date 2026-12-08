@@ -65,8 +65,9 @@ export class CbSummarySection extends SectionBase {
   }
 
   private _recipients(): string {
-    const { device_ids, user_ids } = this.definition.targets;
-    if (!device_ids.length && !user_ids.length) return "every paired device";
+    const { all, device_ids, user_ids } = this.definition.targets;
+    if (all) return "every paired device";
+    if (!device_ids.length && !user_ids.length) return "nobody";
     const devices = this.devices.filter((d) => device_ids.includes(d.id)).map((d) => d.name);
     const users = this.users.filter((u) => user_ids.includes(u.id)).map((u) => `all devices of ${u.name}`);
     return [...devices, ...users].join(", ");

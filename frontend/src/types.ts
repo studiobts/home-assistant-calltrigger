@@ -42,7 +42,9 @@ export type Trigger = Record<string, unknown>;
 export type Condition = Record<string, unknown>;
 export type ActionStep = Record<string, unknown>;
 
+/** Every paired device (`all`), or the listed devices and the devices of the listed users. */
 export interface Targets {
+  all: boolean;
   device_ids: string[];
   user_ids: string[];
 }

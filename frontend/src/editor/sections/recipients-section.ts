@@ -6,6 +6,7 @@ import { BROADCAST_PRO_NOTE, ESCALATION_PRO_NOTE } from "../../plans";
 import { SectionBase } from "../section-base";
 
 const LABELS = {
+  all: "Every paired device",
   device_ids: "Devices",
   user_ids: "Users (all their devices)",
   timeout: "Ring timeout",
@@ -19,7 +20,7 @@ const LABELS = {
 };
 
 const HELPERS = {
-  device_ids: "With no device and no user selected, every paired device rings.",
+  all: "Phones paired later ring too. Turn it off to choose devices or users.",
   cooldown: "New triggers are ignored for this time after a call starts.",
   ringtone: "Empty: the phone's default ringtone.",
   broadcast: BROADCAST_PRO_NOTE,
@@ -30,7 +31,7 @@ export class CbRecipientsSection extends SectionBase {
   private _onChange(v: FormData): void {
     const ring = this.definition.ring;
     this.patch({
-      targets: { device_ids: v.device_ids ?? [], user_ids: v.user_ids ?? [] },
+      targets: { all: v.all ?? false, device_ids: v.device_ids ?? [], user_ids: v.user_ids ?? [] },
       ring: {
         ...ring,
         timeout: v.timeout,
@@ -39,7 +40,7 @@ export class CbRecipientsSection extends SectionBase {
         broadcast: v.broadcast ?? false,
         escalation: v.escalation
           ? {
-              targets: { device_ids: v.escalation_device_ids ?? [], user_ids: v.escalation_user_ids ?? [] },
+              targets: { all: false, device_ids: v.escalation_device_ids ?? [], user_ids: v.escalation_user_ids ?? [] },
               timeout: v.escalation_timeout ?? ring.timeout,
             }
           : null,
@@ -57,8 +58,13 @@ export class CbRecipientsSection extends SectionBase {
       number: { min, max, step: 1, mode: "box", unit_of_measurement: "s" },
     });
     const schema = [
-      { name: "device_ids", selector: select(this.deviceOptions) },
-      { name: "user_ids", selector: select(this.userOptions) },
+      { name: "all", selector: { boolean: {} } },
+      ...(targets.all
+        ? []
+        : [
+            { name: "device_ids", selector: select(this.deviceOptions) },
+            { name: "user_ids", selector: select(this.userOptions) },
+          ]),
       { name: "timeout", required: true, selector: seconds(5, 600) },
       { name: "cooldown", required: true, selector: seconds(0, 3600) },
       { name: "ringtone", selector: { text: {} } },
@@ -73,6 +79,7 @@ export class CbRecipientsSection extends SectionBase {
         : []),
     ];
     const data = {
+      all: targets.all,
       device_ids: targets.device_ids,
       user_ids: targets.user_ids,
       timeout: ring.timeout,
@@ -85,7 +92,7 @@ export class CbRecipientsSection extends SectionBase {
       escalation_timeout: escalation?.timeout,
     };
     return html`
-      ${this.deviceOptions.length ? "" : html`<p class="hint">No phone paired yet: every phone paired later will ring.</p>`}
+      ${this.deviceOptions.length ? "" : html`<p class="hint">No phone paired yet: pair one from the Devices tab.</p>`}
       ${form(this.hass, schema, data, LABELS, (v) => this._onChange(v), HELPERS)}
     `;
   }

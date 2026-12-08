@@ -1,24 +1,33 @@
 # App protocol (version 1)
 
 Contract between the integration and the mobile app. The app talks to Home
-Assistant over its standard WebSocket API, authenticated with the user's
-OAuth tokens. All commands below are prefixed with `calltrigger/`.
+Assistant over its standard WebSocket API, authenticated with the token it
+received at pairing. All commands below are prefixed with `calltrigger/`.
 
 ## Pairing
 
-The app logs in to Home Assistant (OAuth or a long-lived token), or scans the
-QR code of the panel (since 0.6.0): Devices, "Pair a new phone". The admin
+Pairing is the only way in: the app scans the QR code of the panel (Devices,
+"Pair a new phone"), or opens its link on the phone itself. The admin
 chooses the Home Assistant user the phone acts as (default: themselves); the
-QR is the link `calltrigger://pair?url=<external address>&code=<code>`, with a
-random code valid 10 minutes and usable once. The app exchanges it:
+QR is the link `calltrigger://pair?url=<address>&code=<code>`, with a random
+code valid 10 minutes and usable once. The address is the external one, or
+the local one when the admin chooses it (phones that reach Home Assistant
+only at home or through a VPN). The app exchanges the code:
 
 `POST /api/calltrigger/pair` (no authentication) `{"code", "name"}` →
 `{"access_token"}`, a long-lived access token of that user named
 "CallTrigger: <name> (<date>)", revocable in the user's profile. A wrong or
 expired code answers 401 and counts as a failed login (IP ban, if enabled).
-The admin command `calltrigger/pairing/create` `{user_id?}` returns
-`{url, link, expires_at}`; it fails with `no_external_url` when Home Assistant
-has no external address (or Home Assistant Cloud).
+The admin command `calltrigger/pairing/create` `{user_id?, internal?}`
+returns `{url, link, expires_at}`; it fails with `no_external_url` when Home
+Assistant has no external address (or Home Assistant Cloud), and with
+`no_internal_url` when `internal` is set and there is no local address.
+
+The integration keeps the ids of the tokens it created. Every app command
+(`get_home`, `register_device` and the device commands) is refused with
+`not_paired` on a connection made with any other token (an OAuth login, a
+long-lived token created in the profile). A token serves one device: the
+device is bound to it at registration and its commands only work with it.
 
 Then, with the token:
 
@@ -52,8 +61,10 @@ whole screen), `density` and the system bar `insets` (`top`, `bottom`, `left`,
 Without `relay_token` (no push service, relay unreachable) the device works
 but is never pushed: the panel shows it as "no push".
 
-A device belongs to the user that registered it. A revoked device is refused
-until an admin deletes it from the panel.
+A device belongs to the user and the token that registered it. Revoking or
+deleting a device in the panel deletes its token, which closes its
+connections: the phone has to be paired again. A revoked device is refused
+even after a new pairing, until an admin deletes it from the panel.
 
 ## Configuration
 
@@ -107,7 +118,8 @@ A call contains `id`, `definition_id`, `state`, `started_at`, `ended_at`,
 the data sources; snapshots as `{"url": "/api/calltrigger/image/..."}`,
 fetched with the user's bearer token).
 
-Error codes: `unauthorized` (unknown, foreign or revoked device),
+Error codes: `not_paired` (the connection does not use a pairing token),
+`unauthorized` (unknown, foreign or revoked device),
 `call_error` (call not found, wrong state, unknown or app-side action),
 `action_failed` (the action sequence failed or was not permitted).
 

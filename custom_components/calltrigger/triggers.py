@@ -7,6 +7,7 @@ trigger and condition helpers, exactly like an automation would.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 import logging
 from typing import Any
@@ -52,15 +53,19 @@ class TriggerManager:
         self._hass = hass
         self._on_fire = on_fire
         self._unsubs: list[CALLBACK_TYPE] = []
+        # Updates run one at a time: two interleaved updates would both keep
+        # their listeners, and every trigger would start two calls.
+        self._lock = asyncio.Lock()
 
     async def async_update(self, definitions: list[CallDefinition]) -> None:
         """Replace all listeners with the ones of ``definitions``."""
-        self.async_stop()
-        for definition in definitions:
-            if not (definition.get("enabled", True) and definition.get("triggers")):
-                continue
-            if unsub := await self._async_listen(definition):
-                self._unsubs.append(unsub)
+        async with self._lock:
+            self.async_stop()
+            for definition in definitions:
+                if not (definition.get("enabled", True) and definition.get("triggers")):
+                    continue
+                if unsub := await self._async_listen(definition):
+                    self._unsubs.append(unsub)
 
     @callback
     def async_stop(self) -> None:

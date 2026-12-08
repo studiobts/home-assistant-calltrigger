@@ -195,12 +195,12 @@ async def test_full_call_flow(
 
 
 async def test_timeout_escalation_and_revoke(
-    hass: HomeAssistant, setup_integration, pushes, hass_ws_client, hass_admin_user
+    hass: HomeAssistant, setup_integration, pushes, hass_ws_client, paired_client
 ) -> None:
-    """A call escalates, then is missed; a revoked device stops receiving calls."""
+    """A call escalates, then is missed; a revoked device loses its token."""
     admin = await hass_ws_client(hass)
-    await _register(admin, DEVICE_A, new_key())
-    await _register(admin, DEVICE_B, new_key())
+    await _register(await paired_client(), DEVICE_A, new_key())
+    await _register(await paired_client(), DEVICE_B, new_key())
 
     definition = copy.deepcopy(DOORBELL)
     definition["targets"] = {"device_ids": [DEVICE_A], "user_ids": []}
@@ -231,10 +231,12 @@ async def test_timeout_escalation_and_revoke(
     await hass.async_block_till_done()
     assert len(missed) == 1
 
+    token_id = setup_integration.runtime_data.store.devices[DEVICE_A].refresh_token_id
     await _cmd(admin, type=f"{DOMAIN}/devices/revoke", device_id=DEVICE_A)
-    response = await _cmd(admin, type=f"{DOMAIN}/get_config", device_id=DEVICE_A)
-    assert response["error"]["code"] == "unauthorized"
-    assert not (await _register(admin, DEVICE_A, new_key()))["success"]
+    assert hass.auth.async_get_refresh_token(token_id) is None
+    assert token_id not in setup_integration.runtime_data.store.pairing_tokens
+    # Paired again, a revoked device is still refused until it is deleted.
+    assert not (await _register(await paired_client(), DEVICE_A, new_key()))["success"]
 
 
 async def test_snapshot_view_access(
@@ -382,22 +384,25 @@ async def test_conditions_block_the_trigger(
 
 
 async def test_broadcast_answer_flags_the_cancel(
-    hass: HomeAssistant, setup_integration, pushes, hass_ws_client
+    hass: HomeAssistant, setup_integration, pushes, hass_ws_client, paired_client
 ) -> None:
     """Answered with broadcast: the others get a flagged cancel (Pro keeps ringing)."""
     admin = await hass_ws_client(hass)
-    await _register(admin, DEVICE_A, new_key())
-    await _register(admin, DEVICE_B, new_key())
+    phone_a, phone_b = await paired_client(), await paired_client()
+    await _register(phone_a, DEVICE_A, new_key())
+    await _register(phone_b, DEVICE_B, new_key())
     definition = copy.deepcopy(DOORBELL)
     definition["ring"]["broadcast"] = True
     await _cmd(admin, type=f"{DOMAIN}/definitions/save", definition=definition)
     await hass.services.async_call(
         DOMAIN, "trigger_call", {"call_id": "front_door"}, blocking=True
     )
-    call_id = next(p for p in pushes if p["kind"] == "incoming_call")["payload"]["call_id"]
+    call_id = next(p for p in pushes if p["kind"] == "incoming_call")["payload"][
+        "call_id"
+    ]
     pushes.clear()
 
-    await _cmd(admin, type=f"{DOMAIN}/answer", device_id=DEVICE_A, call_id=call_id)
+    await _cmd(phone_a, type=f"{DOMAIN}/answer", device_id=DEVICE_A, call_id=call_id)
     assert pushes == [
         {
             "device": DEVICE_B,
@@ -407,18 +412,18 @@ async def test_broadcast_answer_flags_the_cancel(
     ]
     # Another phone can still join.
     response = await _cmd(
-        admin, type=f"{DOMAIN}/answer", device_id=DEVICE_B, call_id=call_id
+        phone_b, type=f"{DOMAIN}/answer", device_id=DEVICE_B, call_id=call_id
     )
     assert response["success"]
 
 
 async def test_known_device_registers_again_silently(
-    hass: HomeAssistant, setup_integration, pushes, hass_ws_client
+    hass: HomeAssistant, setup_integration, pushes, hass_ws_client, paired_client
 ) -> None:
     """The registration at every app start leaves the configuration alone."""
     admin = await hass_ws_client(hass)
     await _register(admin, DEVICE_A, new_key())
-    await _register(admin, DEVICE_B, new_key())
+    await _register(await paired_client(), DEVICE_B, new_key())
     await _cmd(admin, type=f"{DOMAIN}/definitions/save", definition=DOORBELL)
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=5))
     await hass.async_block_till_done()
@@ -440,20 +445,89 @@ async def test_known_device_registers_again_silently(
 
 
 async def test_get_home_and_delete_releases_the_slot(
-    hass: HomeAssistant, setup_integration, pushes, hass_ws_client
+    hass: HomeAssistant, setup_integration, pushes, hass_ws_client, paired_client
 ) -> None:
-    """The app learns the home id; deleting a phone frees its place at the relay."""
+    """The app learns the home id; deleting a phone frees its place at the relay
+    and deletes its token, so it cannot come back without a new pairing.
+    """
     admin = await hass_ws_client(hass)
-    home = (await _cmd(admin, type=f"{DOMAIN}/get_home"))["result"]
+    phone = await paired_client()
+    home = (await _cmd(phone, type=f"{DOMAIN}/get_home"))["result"]
     assert home["home_name"] == hass.config.location_name
     assert len(home["home_id"]) == 32
 
-    await _register(admin, DEVICE_A, new_key())
+    await _register(phone, DEVICE_A, new_key())
+    token_id = setup_integration.runtime_data.store.devices[DEVICE_A].refresh_token_id
     with patch(
         "custom_components.calltrigger.relay.RelayClient.async_release_slot"
     ) as release:
-        response = await _cmd(admin, type=f"{DOMAIN}/devices/delete", device_id=DEVICE_A)
+        response = await _cmd(
+            admin, type=f"{DOMAIN}/devices/delete", device_id=DEVICE_A
+        )
         assert response["success"]
         await hass.async_block_till_done()
     assert release.call_args.args[0].id == DEVICE_A
     assert release.call_args.args[1] == home["home_id"]
+    assert hass.auth.async_get_refresh_token(token_id) is None
+    assert DEVICE_A not in setup_integration.runtime_data.store.devices
+
+
+async def test_only_paired_phones_register(
+    hass: HomeAssistant,
+    setup_integration,
+    hass_admin_user,
+    hass_ws_client,
+    paired_client,
+) -> None:
+    """A login token that does not come from the pairing cannot register; a
+    pairing token serves one device only.
+    """
+    other_token = await hass.auth.async_create_refresh_token(
+        hass_admin_user,
+        client_name="CallTrigger: fake",
+        token_type="long_lived_access_token",
+    )
+    login = await hass_ws_client(hass, hass.auth.async_create_access_token(other_token))
+    response = await _register(login, DEVICE_A, new_key())
+    assert response["error"]["code"] == "not_paired"
+    assert (await _cmd(login, type=f"{DOMAIN}/get_home"))["error"][
+        "code"
+    ] == "not_paired"
+
+    phone = await paired_client()
+    assert (await _register(phone, DEVICE_A, new_key()))["success"]
+    assert not (await _register(phone, DEVICE_B, new_key()))["success"]
+    # Another paired phone of the same user cannot use the device either.
+    other_phone = await paired_client()
+    response = await _cmd(other_phone, type=f"{DOMAIN}/get_config", device_id=DEVICE_A)
+    assert response["error"]["code"] == "unauthorized"
+
+
+async def test_concurrent_trigger_updates_listen_once(
+    hass: HomeAssistant, setup_integration, pushes, hass_ws_client
+) -> None:
+    """Two quick changes do not leave two listeners: one event, one call."""
+    admin = await hass_ws_client(hass)
+    await _register(admin, DEVICE_A, new_key())
+    store = setup_integration.runtime_data.store
+    store.async_set_definition(copy.deepcopy(DOORBELL))
+    store.async_set_definition(copy.deepcopy(DOORBELL))
+    await hass.async_block_till_done()
+    pushes.clear()
+
+    hass.states.async_set("binary_sensor.doorbell", "on")
+    await hass.async_block_till_done()
+    assert len([p for p in pushes if p["kind"] == "incoming_call"]) == 1
+
+
+async def test_targets_select_devices(
+    hass: HomeAssistant, setup_integration, hass_ws_client
+) -> None:
+    """A call must ring someone: no target at all is refused."""
+    admin = await hass_ws_client(hass)
+    definition = copy.deepcopy(DOORBELL)
+    definition["targets"] = {"all": False, "device_ids": [], "user_ids": []}
+    response = await _cmd(
+        admin, type=f"{DOMAIN}/definitions/save", definition=definition
+    )
+    assert response["error"]["code"] == "invalid_definition"

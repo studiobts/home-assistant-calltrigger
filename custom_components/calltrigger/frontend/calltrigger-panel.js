@@ -544,9 +544,10 @@ var A = "calltrigger", j = {
 		settings: t
 	}),
 	history: (e) => e.callWS({ type: `${A}/history` }),
-	createPairing: (e, t) => e.callWS({
+	createPairing: (e, t, n) => e.callWS({
 		type: `${A}/pairing/create`,
-		user_id: t
+		user_id: t,
+		internal: n
 	}),
 	listUsers: async (e) => (await e.callWS({ type: "config/auth/list" })).filter((e) => !e.system_generated && e.is_active)
 }, Ie = (e) => e.map(([e, t]) => ({
@@ -3854,6 +3855,7 @@ var q = {
 	triggers: [],
 	conditions: [],
 	targets: {
+		all: !0,
 		device_ids: [],
 		user_ids: []
 	},
@@ -4060,7 +4062,8 @@ var q = {
 		return this.devices.filter((e) => !e.revoked).map((e) => [e.id, e.name]);
 	}
 	get userOptions() {
-		return this.users.map((e) => [e.id, e.name]);
+		let e = new Set(this.devices.filter((e) => !e.revoked).map((e) => e.user_id));
+		return this.users.filter((t) => e.has(t.id)).map((e) => [e.id, e.name]);
 	}
 	static {
 		this.styles = [X];
@@ -4156,6 +4159,7 @@ var Ln = {
 customElements.define("cb-general-section", zn);
 // src/editor/sections/recipients-section.ts
 var Bn = {
+	all: "Every paired device",
 	device_ids: "Devices",
 	user_ids: "Users (all their devices)",
 	timeout: "Ring timeout",
@@ -4167,7 +4171,7 @@ var Bn = {
 	escalation_user_ids: "Escalation users",
 	escalation_timeout: "Escalation ring timeout"
 }, Vn = {
-	device_ids: "With no device and no user selected, every paired device rings.",
+	all: "Phones paired later ring too. Turn it off to choose devices or users.",
 	cooldown: "New triggers are ignored for this time after a call starts.",
 	ringtone: "Empty: the phone's default ringtone.",
 	broadcast: Zt,
@@ -4177,6 +4181,7 @@ var Bn = {
 		let t = this.definition.ring;
 		this.patch({
 			targets: {
+				all: e.all ?? !1,
 				device_ids: e.device_ids ?? [],
 				user_ids: e.user_ids ?? []
 			},
@@ -4188,6 +4193,7 @@ var Bn = {
 				broadcast: e.broadcast ?? !1,
 				escalation: e.escalation ? {
 					targets: {
+						all: !1,
 						device_ids: e.escalation_device_ids ?? [],
 						user_ids: e.escalation_user_ids ?? []
 					},
@@ -4212,13 +4218,16 @@ var Bn = {
 			unit_of_measurement: "s"
 		} }), a = [
 			{
+				name: "all",
+				selector: { boolean: {} }
+			},
+			...e.all ? [] : [{
 				name: "device_ids",
 				selector: r(this.deviceOptions)
-			},
-			{
+			}, {
 				name: "user_ids",
 				selector: r(this.userOptions)
-			},
+			}],
 			{
 				name: "timeout",
 				required: !0,
@@ -4257,6 +4266,7 @@ var Bn = {
 				}
 			] : []
 		], o = {
+			all: e.all,
 			device_ids: e.device_ids,
 			user_ids: e.user_ids,
 			timeout: t.timeout,
@@ -4269,7 +4279,7 @@ var Bn = {
 			escalation_timeout: n?.timeout
 		};
 		return w`
-      ${this.deviceOptions.length ? "" : w`<p class="hint">No phone paired yet: every phone paired later will ring.</p>`}
+      ${this.deviceOptions.length ? "" : w`<p class="hint">No phone paired yet: pair one from the Devices tab.</p>`}
       ${M(this.hass, a, o, Bn, (e) => this._onChange(e), Vn)}
     `;
 	}
@@ -4314,10 +4324,11 @@ var Un = (e) => e.kind === "snapshot" ? `picture of ${e.entity_id || "a camera"}
 		}));
 	}
 	_recipients() {
-		let { device_ids: e, user_ids: t } = this.definition.targets;
-		if (!e.length && !t.length) return "every paired device";
-		let n = this.devices.filter((t) => e.includes(t.id)).map((e) => e.name), r = this.users.filter((e) => t.includes(e.id)).map((e) => `all devices of ${e.name}`);
-		return [...n, ...r].join(", ");
+		let { all: e, device_ids: t, user_ids: n } = this.definition.targets;
+		if (e) return "every paired device";
+		if (!t.length && !n.length) return "nobody";
+		let r = this.devices.filter((e) => t.includes(e.id)).map((e) => e.name), i = this.users.filter((e) => n.includes(e.id)).map((e) => `all devices of ${e.name}`);
+		return [...r, ...i].join(", ");
 	}
 	_design() {
 		let e = this.definition;
@@ -4591,11 +4602,12 @@ var Kn = /^[a-z0-9_]+$/, qn = /^\+?[0-9 ()-]{2,20}$/, Jn = async (e, t) => e.cal
 	});
 	return Object.entries(n).filter(([, e]) => !e.valid).map(([e, t]) => `${e === "triggers" ? "Triggers" : "Conditions"}: ${t.error}`);
 }, Qn = (e) => {
-	let { ring: t } = e, n = t.escalation;
+	let { ring: t, targets: n } = e, r = t.escalation;
 	return [
+		...n.all || n.device_ids.length || n.user_ids.length ? [] : ["Choose who receives the call: every paired device, devices or users."],
 		...(t.timeout ?? 0) >= 5 ? [] : ["The ring timeout must be at least 5 seconds."],
 		...t.cooldown === void 0 || t.cooldown < 0 ? ["Set the cooldown (0 for none)."] : [],
-		...n && !n.targets.device_ids.length && !n.targets.user_ids.length ? ["Choose the devices or users of the escalation."] : []
+		...r && !r.targets.device_ids.length && !r.targets.user_ids.length ? ["Choose the devices or users of the escalation."] : []
 	];
 }, $n = (e, t) => {
 	let n = z(t, e);
@@ -5188,6 +5200,8 @@ var cr = class extends k {
 			users: { attribute: !1 },
 			_open: { state: !0 },
 			_userId: { state: !0 },
+			_internal: { state: !0 },
+			_copied: { state: !0 },
 			_pairing: { state: !0 },
 			_error: { state: !0 },
 			_busy: { state: !0 },
@@ -5195,7 +5209,7 @@ var cr = class extends k {
 		};
 	}
 	constructor() {
-		super(), this._open = !1, this._busy = !1, this._now = Date.now();
+		super(), this._open = !1, this._internal = !1, this._copied = !1, this._busy = !1, this._now = Date.now();
 	}
 	disconnectedCallback() {
 		super.disconnectedCallback(), clearInterval(this._timer);
@@ -5208,15 +5222,18 @@ var cr = class extends k {
 	}
 	async _create() {
 		if (this._userId) {
-			this._busy = !0, this._error = void 0;
+			this._busy = !0, this._error = void 0, this._copied = !1;
 			try {
-				this._pairing = await j.createPairing(this.hass, this._userId), this._now = Date.now(), clearInterval(this._timer), this._timer = setInterval(() => this._now = Date.now(), 1e3);
+				this._pairing = await j.createPairing(this.hass, this._userId, this._internal), this._now = Date.now(), clearInterval(this._timer), this._timer = setInterval(() => this._now = Date.now(), 1e3);
 			} catch (e) {
 				this._error = e.message ?? String(e);
 			} finally {
 				this._busy = !1;
 			}
 		}
+	}
+	async _copy(e) {
+		await navigator.clipboard.writeText(e), this._copied = !0;
 	}
 	_renderQr(e) {
 		let t = Math.max(0, Math.round(e.expires_at - this._now / 1e3));
@@ -5231,6 +5248,13 @@ var cr = class extends k {
         ${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")} more. Home Assistant address:
         ${e.url}
       </p>
+      <p class="muted">On the phone to pair, open the link instead.</p>
+      <div class="row">
+        <a class="link-button" href=${e.link}><ha-icon icon="mdi:open-in-app"></ha-icon>Open in the app</a>
+        <button @click=${() => this._copy(e.link)}>
+          <ha-icon icon="mdi:content-copy"></ha-icon>${this._copied ? "Copied" : "Copy link"}
+        </button>
+      </div>
       <div class="row"><button @click=${this._create}>New code</button><button @click=${this._close}>Done</button></div>
     ` : w`<p class="muted" role="status">The code has expired.</p>
         <div class="row"><button class="primary" @click=${this._create}>New code</button></div>`;
@@ -5252,7 +5276,21 @@ var cr = class extends k {
 				mode: "dropdown",
 				options: e
 			} }
-		}], { user_id: this._userId }, { user_id: "The phone acts as" }, (e) => this._userId = e.user_id, { user_id: "The buttons of the calls run with the permissions of this user." })}
+		}, {
+			name: "internal",
+			selector: { boolean: {} }
+		}], {
+			user_id: this._userId,
+			internal: this._internal
+		}, {
+			user_id: "The phone acts as",
+			internal: "Use the local address"
+		}, (e) => {
+			this._userId = e.user_id, this._internal = e.internal ?? !1;
+		}, {
+			user_id: "The buttons of the calls run with the permissions of this user.",
+			internal: "For phones that reach Home Assistant only at home or through a VPN."
+		})}
               ${this._error ? w`<div class="error" role="alert">${this._error}</div>` : E}
               <div class="row">
                 <button @click=${this._close}>Cancel</button>
@@ -5278,6 +5316,20 @@ var cr = class extends k {
       }
       .error {
         color: var(--error-color);
+      }
+      .link-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 14px;
+        border: 1px solid var(--primary-color);
+        border-radius: 18px;
+        background: var(--primary-color);
+        color: var(--text-primary-color, #fff);
+        text-decoration: none;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 500;
       }
     `];
 	}

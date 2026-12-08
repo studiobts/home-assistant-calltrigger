@@ -24,6 +24,7 @@ class CallTriggerStore:
 
     def __init__(self, hass: HomeAssistant) -> None:
         """Initialize the store."""
+        self._hass = hass
         self._store: Store[dict[str, Any]] = Store(
             hass, STORAGE_VERSION, STORAGE_KEY, private=True, atomic_writes=True
         )
@@ -32,6 +33,9 @@ class CallTriggerStore:
         self.settings: dict[str, Any] = copy.deepcopy(DEFAULT_SETTINGS)
         # Phone models starred in the designer (catalog ids), for every admin.
         self.favorites: list[str] = []
+        # Refresh tokens created by the pairing (ids): only phones connected
+        # with one of them can register.
+        self.pairing_tokens: set[str] = set()
         # Incremented on every change of the definitions, so the app knows
         # when its cached screens are outdated.
         self.config_version = 0
@@ -45,6 +49,12 @@ class CallTriggerStore:
         self.config_version = data.get("config_version", 0)
         self.settings = data.get("settings", self.settings)
         self.favorites = data.get("favorites", [])
+        # Tokens deleted from the user profiles meanwhile are forgotten.
+        self.pairing_tokens = {
+            token_id
+            for token_id in data.get("pairing_tokens", [])
+            if self._hass.auth.async_get_refresh_token(token_id)
+        }
 
     @callback
     def _schedule_save(self) -> None:
@@ -56,6 +66,7 @@ class CallTriggerStore:
             "config_version": self.config_version,
             "settings": self.settings,
             "favorites": self.favorites,
+            "pairing_tokens": sorted(self.pairing_tokens),
             "definitions": list(self.definitions.values()),
             "devices": [device.as_dict() for device in self.devices.values()],
         }
@@ -99,6 +110,20 @@ class CallTriggerStore:
     def async_set_favorites(self, favorites: list[str]) -> None:
         """Replace the designer favourites (they do not concern the phones)."""
         self.favorites = favorites
+        self._schedule_save()
+
+    # Pairing tokens --------------------------------------------------------
+
+    @callback
+    def async_add_pairing_token(self, token_id: str) -> None:
+        """Remember a refresh token created by the pairing."""
+        self.pairing_tokens.add(token_id)
+        self._schedule_save()
+
+    @callback
+    def async_discard_pairing_token(self, token_id: str) -> None:
+        """Forget a refresh token created by the pairing."""
+        self.pairing_tokens.discard(token_id)
         self._schedule_save()
 
     # Devices ---------------------------------------------------------------
