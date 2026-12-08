@@ -63,7 +63,8 @@ class CallImageView(HomeAssistantView):
 PAIR_SCHEMA = vol.Schema(
     {
         vol.Required("code"): vol.All(str, vol.Length(min=20, max=128)),
-        vol.Required("name"): vol.All(str, vol.Length(min=1, max=64)),
+        # Same limit as the device name of register_device.
+        vol.Required("name"): vol.All(str, vol.Length(min=1, max=100)),
     }
 )
 

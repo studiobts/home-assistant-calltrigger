@@ -81,13 +81,19 @@ async def test_prepare_starts_hls(hass: HomeAssistant) -> None:
     stream = MagicMock(start=AsyncMock())
     camera = MagicMock(supported_features=CameraEntityFeature.STREAM)
     camera.async_create_stream = AsyncMock(return_value=stream)
-    with patch.object(streams, "get_camera_from_entity_id", return_value=camera):
+    with patch(
+        "homeassistant.components.camera.get_camera_from_entity_id",
+        return_value=camera,
+    ):
         await streams.async_prepare(hass, "camera.door", 40)
     stream.add_provider.assert_called_once_with("hls", timeout=40)
     stream.start.assert_awaited_once()
 
     camera.supported_features = CameraEntityFeature(0)
     camera.async_create_stream.reset_mock()
-    with patch.object(streams, "get_camera_from_entity_id", return_value=camera):
+    with patch(
+        "homeassistant.components.camera.get_camera_from_entity_id",
+        return_value=camera,
+    ):
         await streams.async_prepare(hass, "camera.door", 40)
     camera.async_create_stream.assert_not_called()

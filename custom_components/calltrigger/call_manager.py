@@ -81,7 +81,6 @@ class CallManager:
         self._history: deque[str] = deque()
         self._last_start: dict[str, float] = {}
         self._listeners: dict[str, list[CallListener]] = {}
-        self._unsub_cleanups: list[Callable[[], None]] = []
 
     # Queries ---------------------------------------------------------------
 
@@ -102,7 +101,12 @@ class CallManager:
 
     @callback
     def async_listen(self, call_id: str, listener: CallListener) -> Callable[[], None]:
-        """Call ``listener`` on every change of a call."""
+        """Call ``listener`` on every change of a call (an ended call does not
+        change anymore: nothing is registered).
+        """
+        call = self.calls.get(call_id)
+        if call is None or not call.is_active:
+            return lambda: None
         listeners = self._listeners.setdefault(call_id, [])
         listeners.append(listener)
         return lambda: listeners.remove(listener)
@@ -396,11 +400,10 @@ class CallManager:
 
         @callback
         def drop_images(_now: Any) -> None:
+            call.unsub_images = None
             call.images.clear()
 
-        self._unsub_cleanups.append(
-            async_call_later(self._hass, IMAGE_RETENTION, drop_images)
-        )
+        call.unsub_images = async_call_later(self._hass, IMAGE_RETENTION, drop_images)
 
     @callback
     def _add_to_history(self, call: Call) -> None:
@@ -411,8 +414,10 @@ class CallManager:
             if self.calls[old_id].is_active:
                 break  # Never forget a running call.
             self._history.popleft()
-            self.calls.pop(old_id)
+            old = self.calls.pop(old_id)
             self._definitions.pop(old_id)
+            if old.unsub_images:
+                old.unsub_images()
 
     @callback
     def _notify(self, call: Call) -> None:
@@ -444,6 +449,7 @@ class CallManager:
         """Stop every timer (integration unload)."""
         for call in self.calls.values():
             self._cancel_timeout(call)
-        while self._unsub_cleanups:
-            self._unsub_cleanups.pop()()
+            if call.unsub_images:
+                call.unsub_images()
+                call.unsub_images = None
         self._listeners.clear()
