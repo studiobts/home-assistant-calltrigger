@@ -54,6 +54,8 @@ class TriggerManager:
         self._hass = hass
         self._on_fire = on_fire
         self._unsubs: list[CALLBACK_TYPE] = []
+        # Definitions whose triggers could not start, with the error (diagnostics).
+        self.failed: dict[str, str] = {}
         # Updates run one at a time: two interleaved updates would both keep
         # their listeners, and every trigger would start two calls.
         self._lock = asyncio.Lock()
@@ -62,11 +64,17 @@ class TriggerManager:
         """Replace all listeners with the ones of ``definitions``."""
         async with self._lock:
             self.async_stop()
+            self.failed = {}
             for definition in definitions:
                 if not (definition.get("enabled", True) and definition.get("triggers")):
                     continue
                 if unsub := await self._async_listen(definition):
                     self._unsubs.append(unsub)
+
+    @property
+    def listening(self) -> int:
+        """Number of definitions whose triggers are listened to."""
+        return len(self._unsubs)
 
     @callback
     def async_stop(self) -> None:
@@ -91,6 +99,7 @@ class TriggerManager:
             _LOGGER.error(
                 "Call %s: invalid triggers or conditions: %s", definition_id, err
             )
+            self.failed[definition_id] = str(err)
             return None
 
         @callback
