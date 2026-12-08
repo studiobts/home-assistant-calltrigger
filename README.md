@@ -49,7 +49,9 @@ Home Assistant triggers + conditions   or   calltrigger.trigger_call
   script starts a Home Assistant script you choose (`script.turn_on`, without
   waiting): its mode, traces and editor are Home Assistant's. The script
   receives the variables `code` (typed in the app), `call` (the call and its
-  data) and the variables of `calltrigger.trigger_call`. A button whose script
+  data), `trigger` (as in an automation, when a trigger started the call) and
+  the variables of `calltrigger.trigger_call`. Templates of the data sources
+  see `trigger` and those variables too. A button whose script
   no longer exists is flagged in the Calls tab.
 
 ## Services

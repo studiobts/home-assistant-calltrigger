@@ -23,8 +23,9 @@ from .models import CallDefinition
 
 _LOGGER = logging.getLogger(__name__)
 
-# Called with the definition id and a description of what fired.
-FireCallback = Callable[[str, dict[str, Any]], None]
+# Called with the definition id, a description of what fired and the
+# ``trigger`` variable of Home Assistant (as in an automation).
+FireCallback = Callable[[str, dict[str, Any], dict[str, Any]], None]
 
 
 async def async_validate_triggers(
@@ -104,6 +105,7 @@ class TriggerManager:
                         "trigger": fired.get("platform"),
                         "description": fired.get("description"),
                     },
+                    fired,
                 )
 
         # Disabled triggers are skipped by the helper itself.

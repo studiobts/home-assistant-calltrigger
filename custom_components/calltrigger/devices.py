@@ -27,6 +27,7 @@ class DeviceManager:
         self._hass = hass
         self._store = store
         self._relay = relay
+        relay.on_device_gone = self._async_forget_push
         # Several quick edits in the panel produce a single push.
         self._config_debouncer = Debouncer(
             hass,
@@ -104,6 +105,15 @@ class DeviceManager:
         """Record that a device has just been seen."""
         device.last_seen = dt_util.utcnow().isoformat()
         self._store.async_touch_device(device)
+
+    @callback
+    def _async_forget_push(self, device: Device) -> None:
+        """Stop pushing to a phone the relay forgot; it registers again with a
+        new relay token at the next start of the app.
+        """
+        if stored := self._store.devices.get(device.id):
+            stored.relay_token = ""
+            self._store.async_touch_device(stored)
 
     @callback
     def async_rename(self, device_id: str, name: str) -> None:

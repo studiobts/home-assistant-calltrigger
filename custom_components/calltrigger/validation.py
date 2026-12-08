@@ -1,16 +1,20 @@
 """Validation of the call definitions saved from the panel.
 
 The panel validates every step of its wizard; this is the same check on the
-server side, limited to what Home Assistant must be able to run: triggers,
-conditions, the scripts of the buttons and the screens the app renders.
+server side: the shape of the whole definition (``DEFINITION_SCHEMA``, the
+same as ``schema/call-definition.schema.json``), then what Home Assistant must
+be able to run: triggers, conditions and the scripts of the buttons.
 """
 
 from __future__ import annotations
+
+from typing import Any
 
 import voluptuous as vol
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+import homeassistant.helpers.config_validation as cv
 
 from .models import CallDefinition
 from .screens import SCREENS_SCHEMA, iter_elements
@@ -21,14 +25,104 @@ class InvalidDefinition(HomeAssistantError):
     """A call definition cannot be saved."""
 
 
+_ID = vol.All(str, vol.Length(min=1, max=64))
+_IDS = [vol.All(str, vol.Length(max=255))]
+_SECONDS = vol.All(vol.Coerce(int), vol.Range(min=5, max=600))
+
+TARGETS_SCHEMA = vol.Schema(
+    {
+        vol.Optional("all", default=False): bool,
+        vol.Optional("device_ids", default=list): _IDS,
+        vol.Optional("user_ids", default=list): _IDS,
+    }
+)
+
+RING_SCHEMA = vol.Schema(
+    {
+        vol.Optional("timeout", default=30): _SECONDS,
+        vol.Optional("cooldown", default=10): vol.All(
+            vol.Coerce(int), vol.Range(min=0, max=3600)
+        ),
+        vol.Optional("ringtone"): vol.Any(None, vol.All(str, vol.Length(max=255))),
+        vol.Optional("broadcast", default=False): bool,
+        vol.Optional("escalation", default=None): vol.Any(
+            None,
+            {
+                vol.Required("targets"): TARGETS_SCHEMA,
+                vol.Optional("timeout"): _SECONDS,
+            },
+        ),
+    }
+)
+
+_DATA_SOURCES = {
+    "snapshot": {vol.Required("entity_id"): cv.entity_id},
+    "template": {vol.Required("template"): vol.All(str, vol.Length(max=10000))},
+    "active_entities": {
+        vol.Required("entity_ids"): [cv.entity_id],
+        vol.Optional("state", default="on"): str,
+    },
+}
+
+
+def _data_source(value: Any) -> dict[str, Any]:
+    if not isinstance(value, dict) or value.get("kind") not in _DATA_SOURCES:
+        raise vol.Invalid(f"unknown data source {value!r}")
+    fields = _DATA_SOURCES[value["kind"]]
+    return vol.Schema(
+        {vol.Required("id"): _ID, vol.Required("kind"): value["kind"], **fields}
+    )(value)
+
+
+ACTION_SCHEMA = vol.Schema(
+    {
+        vol.Required("id"): _ID,
+        vol.Required("kind"): vol.In(["script", "acknowledge", "hangup", "tel", "url"]),
+        vol.Required("label"): vol.All(str, vol.Length(max=100)),
+        vol.Optional("script"): cv.entity_id,
+        vol.Optional("target"): vol.Any(None, vol.All(str, vol.Length(max=2048))),
+        vol.Optional("visible_in"): [vol.In(["ringing", "active"])],
+        vol.Optional("require_confirm"): bool,
+        vol.Optional("require_biometric"): bool,
+        vol.Optional("requires_code"): vol.Any(None, bool),
+        vol.Optional("close_call_after"): bool,
+        vol.Optional("device_ids"): _IDS,
+    }
+)
+
+DEFINITION_SCHEMA = vol.Schema(
+    {
+        vol.Required("id"): cv.slug,
+        vol.Required("name"): vol.All(str, vol.Length(min=1, max=100)),
+        vol.Optional("enabled", default=True): bool,
+        vol.Optional("priority", default="normal"): vol.In(
+            ["critical", "high", "normal"]
+        ),
+        # Validated by Home Assistant below (automation formats).
+        vol.Optional("triggers", default=list): [dict],
+        vol.Optional("conditions", default=list): [dict],
+        vol.Required("targets"): TARGETS_SCHEMA,
+        vol.Optional("ring", default=dict): RING_SCHEMA,
+        vol.Optional("data_sources", default=list): [_data_source],
+        vol.Required("screens"): SCREENS_SCHEMA,
+        vol.Optional("actions", default=list): [ACTION_SCHEMA],
+        vol.Optional("options", default=dict): {
+            vol.Optional("automation_only", default=False): bool
+        },
+    }
+)
+
+
 async def async_validate_definition(
-    hass: HomeAssistant, definition: CallDefinition
-) -> None:
-    """Raise InvalidDefinition if the definition cannot run; complete its screens."""
+    hass: HomeAssistant, definition: dict[str, Any]
+) -> CallDefinition:
+    """Return the definition completed with its defaults, or raise
+    InvalidDefinition if it is malformed or cannot run.
+    """
     try:
-        definition["screens"] = SCREENS_SCHEMA(definition.get("screens"))
+        definition = DEFINITION_SCHEMA(definition)
     except vol.Invalid as err:
-        raise InvalidDefinition(f"Screens: {err}") from err
+        raise InvalidDefinition(str(err)) from err
     _validate_references(definition)
     _validate_targets(definition)
     try:
@@ -47,6 +141,7 @@ async def async_validate_definition(
             raise InvalidDefinition(
                 f"Action {action['label']}: choose an existing script"
             )
+    return definition
 
 
 def _selects_devices(targets: dict | None) -> bool:

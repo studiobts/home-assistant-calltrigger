@@ -54,10 +54,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: CallTriggerConfigEntry) 
     calls = CallManager(hass, store, devices, relay)
 
     @callback
-    def on_trigger(definition_id: str, source: dict) -> None:
+    def on_trigger(definition_id: str, source: dict, trigger: dict) -> None:
         entry.async_create_task(
             hass,
-            calls.async_start(definition_id, source=source),
+            calls.async_start(definition_id, source=source, trigger=trigger),
             f"{DOMAIN} call {definition_id}",
         )
 
@@ -95,6 +95,9 @@ async def async_unload_entry(
     hass: HomeAssistant, entry: CallTriggerConfigEntry
 ) -> bool:
     """Stop CallTrigger. The ``async_on_unload`` callbacks do the rest."""
+    data = entry.runtime_data
+    await data.calls.async_cancel_all()
+    await data.store.async_flush()
     async_remove_panel(hass)
     return True
 

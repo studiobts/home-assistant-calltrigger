@@ -263,7 +263,7 @@
         },
         "script": {
           "type": "string",
-          "description": "kind=script: entity id of the Home Assistant script started by the button (script.turn_on, without waiting). Variables: code, call, trigger_call variables."
+          "description": "kind=script: entity id of the Home Assistant script started by the button (script.turn_on, without waiting). Variables: code, call, trigger, trigger_call variables."
         },
         "requires_code": {
           "type": "boolean",

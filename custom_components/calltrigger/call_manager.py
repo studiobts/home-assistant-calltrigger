@@ -116,6 +116,7 @@ class CallManager:
         overrides: dict[str, Any] | None = None,
         *,
         source: dict[str, Any] | None = None,
+        trigger: dict[str, Any] | None = None,
         only_device: Device | None = None,
     ) -> Call | None:
         """Start a call. Return None if the cooldown is still running.
@@ -145,6 +146,7 @@ class CallManager:
             started_at=dt_util.utcnow().isoformat(),
             device_ids={device.id for device in targets},
             variables=variables or {},
+            trigger=trigger or {},
             overrides=overrides or {},
         )
         self._definitions[call.id] = definition
@@ -295,8 +297,8 @@ class CallManager:
         """Start the script of a button, without waiting for its end.
 
         Variables passed to the script: ``code`` (typed in the app), ``call``
-        (the call, including its collected data) and the variables passed to
-        ``calltrigger.trigger_call``.
+        (the call, including its collected data), ``trigger`` (as in an
+        automation) and the variables passed to ``calltrigger.trigger_call``.
         """
         entity_id = action.get("script", "")
         if self._hass.states.get(entity_id) is None:
@@ -308,13 +310,23 @@ class CallManager:
             "turn_on",
             {
                 "entity_id": entity_id,
-                "variables": {**call.variables, "code": code, "call": call.as_dict()},
+                "variables": {
+                    **call.template_variables,
+                    "code": code,
+                    "call": call.as_dict(),
+                },
             },
             blocking=True,
             context=Context(user_id=device.user_id),
         )
 
     # Automation commands ----------------------------------------------------
+
+    async def async_cancel_all(self) -> None:
+        """Cancel every running call (integration unloaded): phones stop ringing."""
+        for call in list(self.calls.values()):
+            if call.is_active:
+                await self._async_finish(call, CallState.CANCELLED, None)
 
     async def async_cancel_definition(self, definition_id: str) -> None:
         """Cancel every running call of a definition."""
