@@ -44,8 +44,13 @@ Home Assistant triggers + conditions   or   calltrigger.trigger_call
   Home Assistant token, so it loses every access.
 - The app can only run the actions declared in the call definition, as the
   Home Assistant user that paired the device.
-- Triggers, conditions and button actions use the Home Assistant automation
-  formats and editors, and run through the Home Assistant helpers.
+- Triggers and conditions use the Home Assistant automation formats and
+  editors, and run through the Home Assistant helpers. A button of kind
+  script starts a Home Assistant script you choose (`script.turn_on`, without
+  waiting): its mode, traces and editor are Home Assistant's. The script
+  receives the variables `code` (typed in the app), `call` (the call and its
+  data) and the variables of `calltrigger.trigger_call`. A button whose script
+  no longer exists is flagged in the Calls tab.
 
 ## Services
 
@@ -136,7 +141,7 @@ one opens:
 
 An existing call opens on the same steps, all available; saving checks them
 all and opens the first one with problems. Home Assistant validates triggers,
-conditions, actions and screens again when saving.
+conditions, the scripts of the buttons and screens again when saving.
 
 ### Designer
 
@@ -158,7 +163,8 @@ every admin). The catalog is `frontend/src/designer/devices/catalog.json`:
 a new model is a new entry with its frame image in `devices/frames`.
 
 Texts, speeches, snapshots and filtered entity lists read their content
-when the call starts (data sources); buttons run their action. Both are
+when the call starts (data sources: snapshots arrive after the phones ring,
+so a slow camera never delays the call); buttons run their action. Both are
 created and removed with their blocks.
 
 Forms use the Home Assistant form elements (`ha-form`, `ha-selector`).

@@ -89,7 +89,7 @@ const camera = (message: string, opens: string | null): Starter => {
   const d = new Design();
   const open = () =>
     opens
-      ? [[d.button(opens, "mdi:door-open", "#2e7d32", { kind: "script", sequence: [], require_biometric: true, close_call_after: true })]]
+      ? [[d.button(opens, "mdi:door-open", "#2e7d32", { kind: "script", require_biometric: true, close_call_after: true })]]
       : [];
   return {
     screens: {
@@ -105,7 +105,7 @@ const alarm = (message: string, withCamera: boolean, code: boolean): Starter => 
   const d = new Design();
   const takeOver = () => [[d.button("I'm on it", "mdi:hand-back-right", "#1565c0", { kind: "acknowledge" })]];
   const disarm = code
-    ? [[d.button("Disarm", "mdi:shield-off", "#2e7d32", { kind: "script", sequence: [], requires_code: true, close_call_after: true })]]
+    ? [[d.button("Disarm", "mdi:shield-off", "#2e7d32", { kind: "script", requires_code: true, close_call_after: true })]]
     : [];
   return {
     screens: {

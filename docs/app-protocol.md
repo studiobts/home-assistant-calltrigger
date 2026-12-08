@@ -73,7 +73,7 @@ even after a new pairing, until an admin deletes it from the panel.
 | `get_config` | `device_id` | `protocol_version`, `config_version`, `home_name` (the Home Assistant location name, since 0.6.0), `device` (`id`, `name`, `plan`), `definitions[]`, `settings` (since 0.5.0: `stream.hls_buffer_ms`, `stream.hls_live_offset_ms`, null for the player default; `stream.webrtc_port` `{enabled, host, port}`) |
 
 Definitions are reduced to what the app renders: triggers, conditions,
-targets and action sequences are never sent. Screens (since 0.6.0) are
+targets and the scripts of the actions are never sent. Screens (since 0.6.0) are
 `screens.{ringing,active}` with a `portrait` layout and a `landscape` one
 (`null`: the app arranges the portrait layout next to the controls). A layout
 has an optional `background` (`snapshot`, `stream` or `image`, with `dim`
@@ -116,12 +116,15 @@ aad     = "calltrigger:v1:<kind>"
 A call contains `id`, `definition_id`, `state`, `started_at`, `ended_at`,
 `device_ids`, `answered_by`, `variables`, `overrides` and `data` (results of
 the data sources; snapshots as `{"url": "/api/calltrigger/image/..."}`,
-fetched with the user's bearer token).
+fetched with the user's bearer token). Snapshots are taken after the push:
+a snapshot not ready yet has no key in `data`, and arrives with a
+`subscribe_call` event (`null` if it failed).
 
 Error codes: `not_paired` (the connection does not use a pairing token),
 `unauthorized` (unknown, foreign or revoked device),
 `call_error` (call not found, wrong state, unknown or app-side action),
-`action_failed` (the action sequence failed or was not permitted).
+`action_failed` (the script could not be started or was not permitted).
+`run_action` answers once the script has started, not when it ends.
 
 Streams use the standard Home Assistant camera APIs (WebRTC, HLS) and live
 entity states use `subscribe_entities`.

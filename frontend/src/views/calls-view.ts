@@ -5,6 +5,7 @@ import { api } from "../api";
 import { iconButton } from "../components/fields";
 import { form } from "../components/form";
 import { FREE_CALLS } from "../plans";
+import { missingScripts } from "../editor/validation";
 import { blankDefinition } from "../presets";
 import { sharedStyles } from "../styles";
 import type { CallDefinition, Device, HomeAssistant } from "../types";
@@ -132,6 +133,11 @@ export class CbCallsView extends LitElement {
                       ${definition.triggers.length} trigger(s) ·
                       <code>${definition.id}</code>
                     </div>
+                    ${missingScripts(this.hass, definition).map(
+                      (script) => html`<div class="missing" role="alert">
+                        <ha-icon icon="mdi:alert"></ha-icon>The script ${script} of a button does not exist anymore.
+                      </div>`,
+                    )}
                   </div>
                   <div class="tools">
                   <span class="badge ${definition.priority === "critical" ? "warn" : ""}">
@@ -163,6 +169,14 @@ export class CbCallsView extends LitElement {
   static override styles = [
     sharedStyles,
     css`
+      .missing {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--error-color, #db4437);
+        font-size: 12px;
+        --mdc-icon-size: 16px;
+      }
       .types {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));

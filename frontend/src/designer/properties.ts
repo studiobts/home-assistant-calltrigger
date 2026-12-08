@@ -310,7 +310,7 @@ export const blockForm = (d: CallDefinition, e: ScreenElement, put: PutElement):
             kind,
             label: v.label ?? "",
             target: kind === "tel" || kind === "url" ? (v.target ?? "") : undefined,
-            sequence: kind === "script" ? (action.sequence ?? []) : undefined,
+            script: kind === "script" ? action.script : undefined,
             requires_code: kind === "script" ? !!v.requires_code : undefined,
             close_call_after: !!v.close_call_after,
             require_confirm: !!v.require_confirm,
@@ -324,9 +324,9 @@ export const blockForm = (d: CallDefinition, e: ScreenElement, put: PutElement):
   }
 };
 
-/** The Home Assistant actions run by a button (edited with the native action editor). */
-export const setSequence = (d: CallDefinition, e: ScreenElement, sequence: Action["sequence"]): CallDefinition =>
-  putAction(d, { ...actionOf(d, e)!, sequence: sequence ?? [] });
+/** The Home Assistant script started by a button. */
+export const setScript = (d: CallDefinition, e: ScreenElement, script: string | undefined): CallDefinition =>
+  putAction(d, { ...actionOf(d, e)!, script: script || undefined });
 
 export const backgroundForm = (d: CallDefinition, b: Background, put: PutBackground): PropertyForm => {
   const source = sourceOf(d, b);

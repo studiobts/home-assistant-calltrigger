@@ -40,7 +40,6 @@ export type Priority = "critical" | "high" | "normal";
 /** Home Assistant automation formats, edited with the native editors. */
 export type Trigger = Record<string, unknown>;
 export type Condition = Record<string, unknown>;
-export type ActionStep = Record<string, unknown>;
 
 /** Every paired device (`all`), or the listed devices and the devices of the listed users. */
 export interface Targets {
@@ -69,9 +68,9 @@ export interface Action {
   id: string;
   kind: ActionKind;
   label: string;
-  /** kind "script": Home Assistant action sequence. */
-  sequence?: ActionStep[];
-  /** The app asks for a code, available to the sequence as {{ code }}. */
+  /** kind "script": Home Assistant script started by the button (variables: code, call). */
+  script?: string;
+  /** The app asks for a code, available to the script as {{ code }}. */
   requires_code?: boolean;
   /** kind "tel" / "url": phone number or link. */
   target?: string;

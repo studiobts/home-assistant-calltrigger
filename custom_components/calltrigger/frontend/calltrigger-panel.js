@@ -831,8 +831,7 @@ var A = "calltrigger", j = {
 		let e = {
 			id: P("action_"),
 			kind: "script",
-			label: "Button",
-			sequence: []
+			label: "Button"
 		};
 		return {
 			element: {
@@ -2690,7 +2689,7 @@ var Yt = "Live stream is a Pro feature: Free phones show a still picture of the 
 						kind: a,
 						label: r.label ?? "",
 						target: a === "tel" || a === "url" ? r.target ?? "" : void 0,
-						sequence: a === "script" ? i.sequence ?? [] : void 0,
+						script: a === "script" ? i.script : void 0,
 						requires_code: a === "script" ? !!r.requires_code : void 0,
 						close_call_after: !!r.close_call_after,
 						require_confirm: !!r.require_confirm,
@@ -2708,7 +2707,7 @@ var Yt = "Live stream is a Pro feature: Free phones show a still picture of the 
 	}
 }, gn = (e, t, n) => ln(e, {
 	...B(e, t),
-	sequence: n ?? []
+	script: n || void 0
 }), _n = (e, t, n) => {
 	let r = z(e, t), i = t.type === "stream" ? t.camera_entity : r?.kind === "snapshot" ? r.entity_id : void 0;
 	return {
@@ -3358,9 +3357,14 @@ var Yt = "Live stream is a Pro feature: Free phones show a still picture of the 
 		return w`
       <p class="hint"><b>${R(r.type).label}</b> · ${H[n.zone]} zone, row ${n.index + 1}, column ${n.column + 1}</p>
       ${M(this.hass, i.schema, i.data, i.labels, (e) => this._change(i.apply(e), `block:${r.id}`), i.helpers)}
-      ${a?.kind === "script" ? w`<h4>Actions</h4>
-            <p class="hint">They run with the permissions of the Home Assistant user of the phone.</p>
-            ${Le(this.hass, { action: {} }, a.sequence ?? [], (e) => this._change(gn(this.definition, r, e), `seq:${r.id}`))}` : E}
+      ${a?.kind === "script" ? w`<h4>Script</h4>
+            <p class="hint">
+              The Home Assistant script started by the button, with the permissions of the user of the phone. It
+              receives the variables <code>code</code> (typed in the app) and <code>call</code>. Its mode (single,
+              parallel, queued) and traces are the ones of Home Assistant.
+              <a href="/config/script/edit/new" target="_blank" rel="noreferrer">Create a script</a>
+            </p>
+            ${Le(this.hass, { entity: { domain: "script" } }, a.script ?? "", (e) => this._change(gn(this.definition, r, e), `script:${r.id}`))}` : E}
       <h4>Place</h4>
       ${M(this.hass, [{
 			name: "span",
@@ -3751,7 +3755,6 @@ var q = {
 }), Dn = (e, t) => {
 	let n = new En(), r = () => t ? [[n.button(t, "mdi:door-open", "#2e7d32", {
 		kind: "script",
-		sequence: [],
 		require_biometric: !0,
 		close_call_after: !0
 	})]] : [];
@@ -3778,7 +3781,6 @@ var q = {
 }, Y = (e, t, n) => {
 	let r = new En(), i = () => [[r.button("I'm on it", "mdi:hand-back-right", "#1565c0", { kind: "acknowledge" })]], a = n ? [[r.button("Disarm", "mdi:shield-off", "#2e7d32", {
 		kind: "script",
-		sequence: [],
 		requires_code: !0,
 		close_call_after: !0
 	})]] : [];
@@ -4622,7 +4624,7 @@ var Kn = /^[a-z0-9_]+$/, qn = /^\+?[0-9 ()-]{2,20}$/, Jn = async (e, t) => e.cal
 		case "countdown": return (e.seconds ?? 0) > 0 ? null : "enter the seconds";
 		case "button": {
 			let n = B(t, e);
-			return n?.label.trim() ? n.kind === "script" && !n.sequence?.length ? "add at least one Home Assistant action" : n.kind === "tel" && !qn.test(n.target ?? "") ? "enter a valid phone number" : n.kind === "url" && !/^https?:\/\/\S+$/.test(n.target ?? "") ? "enter an address starting with http:// or https://" : null : "enter the label";
+			return n?.label.trim() ? n.kind === "script" && !n.script ? "choose the script" : n.kind === "tel" && !qn.test(n.target ?? "") ? "enter a valid phone number" : n.kind === "url" && !/^https?:\/\/\S+$/.test(n.target ?? "") ? "enter an address starting with http:// or https://" : null : "enter the label";
 		}
 		default: return null;
 	}
@@ -4637,14 +4639,8 @@ var Kn = /^[a-z0-9_]+$/, qn = /^\+?[0-9 ()-]{2,20}$/, Jn = async (e, t) => e.cal
 		}));
 	}
 	let r = t.data_sources.filter((e) => e.kind === "template" && e.template.trim());
-	(await Promise.all(r.map((t) => t.kind === "template" ? Yn(e, t.template) : void 0))).forEach((e, t) => e && n.push(`Template "${r[t].kind === "template" ? r[t].template : ""}": ${e}`));
-	for (let r of t.actions) {
-		if (r.kind !== "script" || !r.sequence?.length) continue;
-		let t = await Jn(e, { actions: r.sequence });
-		t.actions.valid || n.push(`Button ${r.label}: ${t.actions.error}`);
-	}
-	return n;
-}, tr = async (e, t, n, r, i) => {
+	return (await Promise.all(r.map((t) => t.kind === "template" ? Yn(e, t.template) : void 0))).forEach((e, t) => e && n.push(`Template "${r[t].kind === "template" ? r[t].template : ""}": ${e}`)), n.push(...tr(e, t).map((e) => `The script ${e} does not exist anymore.`)), n;
+}, tr = (e, t) => t.actions.filter((t) => t.kind === "script" && t.script && !e.states[t.script]).map((e) => e.script), nr = async (e, t, n, r, i) => {
 	switch (e) {
 		case "general": return Xn(n, r, i);
 		case "activation": return Zn(t, n);
@@ -4653,14 +4649,14 @@ var Kn = /^[a-z0-9_]+$/, qn = /^\+?[0-9 ()-]{2,20}$/, Jn = async (e, t) => e.cal
 		case "type":
 		case "summary": return [];
 	}
-}, nr = [
+}, rr = [
 	["type", "Type"],
 	["general", "Call"],
 	["activation", "Activation"],
 	["recipients", "Recipients & ring"],
 	["design", "Design"],
 	["summary", "Summary"]
-], rr = class extends k {
+], ir = class extends k {
 	static {
 		this.properties = {
 			hass: { attribute: !1 },
@@ -4688,7 +4684,7 @@ var Kn = /^[a-z0-9_]+$/, qn = /^\+?[0-9 ()-]{2,20}$/, Jn = async (e, t) => e.cal
 		e.has("definition") && e.get("definition") !== this.definition && (this._draft = this.definition, this._dirty = !1, this._step = 0, this._reached = this.isNew ? 0 : this._steps.length - 1, this._problems = {}, this._type = void 0), !this._phone && this.devices && (this._phone = Ct(this.devices), this._model = St(this._phone, this.devices, []));
 	}
 	get _steps() {
-		return this.isNew ? nr : nr.slice(1);
+		return this.isNew ? rr : rr.slice(1);
 	}
 	_onType(e) {
 		let t = this._draft, n = jn(t, e.detail, this._type);
@@ -4710,7 +4706,7 @@ var Kn = /^[a-z0-9_]+$/, qn = /^\+?[0-9 ()-]{2,20}$/, Jn = async (e, t) => e.cal
 		});
 	}
 	async _check(e) {
-		let t = this._steps[e][0], n = await tr(t, this.hass, this._draft, this.definitions, this.isNew);
+		let t = this._steps[e][0], n = await nr(t, this.hass, this._draft, this.definitions, this.isNew);
 		return this._problems = {
 			...this._problems,
 			[t]: n.length ? n : void 0
@@ -4995,28 +4991,28 @@ var Kn = /^[a-z0-9_]+$/, qn = /^\+?[0-9 ()-]{2,20}$/, Jn = async (e, t) => e.cal
     `];
 	}
 };
-customElements.define("cb-call-editor", rr);
+customElements.define("cb-call-editor", ir);
 // src/ha-fixes.ts
-var ir = async () => {
+var ar = async () => {
 	(await customElements.whenDefined("ha-automation-trigger-editor")).elementStyles.push(o`
       .card-content.card {
         padding: 16px;
       }
     `);
-}, ar = () => {
-	ir();
+}, or = () => {
+	ar();
 }, Q = (e, t, n, r = {}) => w`
   <button class="icon" title=${t} ?disabled=${r.disabled} @click=${n}>
     <ha-icon icon=${e}></ha-icon>
   </button>
-`, or = (e) => {
+`, sr = (e) => {
 	e.dispatchEvent(new CustomEvent("cb-changed", {
 		bubbles: !0,
 		composed: !0
 	}));
 }, $ = (e) => {
 	alert(e.message ?? String(e));
-}, sr = class extends k {
+}, cr = class extends k {
 	static {
 		this.properties = {
 			hass: { attribute: !1 },
@@ -5051,14 +5047,14 @@ var ir = async () => {
 			await j.saveDefinition(this.hass, {
 				...e,
 				enabled: !e.enabled
-			}), or(this);
+			}), sr(this);
 		} catch (e) {
 			$(e);
 		}
 	}
 	async _delete(e) {
 		if (confirm(`Delete the call "${e.name}"?`)) try {
-			await j.deleteDefinition(this.hass, e.id), or(this);
+			await j.deleteDefinition(this.hass, e.id), sr(this);
 		} catch (e) {
 			$(e);
 		}
@@ -5117,6 +5113,9 @@ var ir = async () => {
                       ${t.triggers.length} trigger(s) ·
                       <code>${t.id}</code>
                     </div>
+                    ${tr(this.hass, t).map((e) => w`<div class="missing" role="alert">
+                        <ha-icon icon="mdi:alert"></ha-icon>The script ${e} of a button does not exist anymore.
+                      </div>`)}
                   </div>
                   <div class="tools">
                   <span class="badge ${t.priority === "critical" ? "warn" : ""}">
@@ -5138,6 +5137,14 @@ var ir = async () => {
 	}
 	static {
 		this.styles = [X, o`
+      .missing {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--error-color, #db4437);
+        font-size: 12px;
+        --mdc-icon-size: 16px;
+      }
       .types {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
@@ -5191,9 +5198,9 @@ var ir = async () => {
     `];
 	}
 };
-customElements.define("cb-calls-view", sr);
+customElements.define("cb-calls-view", cr);
 // src/views/pairing-card.ts
-var cr = class extends k {
+var lr = class extends k {
 	static {
 		this.properties = {
 			hass: { attribute: !1 },
@@ -5334,9 +5341,9 @@ var cr = class extends k {
     `];
 	}
 };
-customElements.define("cb-pairing-card", cr);
+customElements.define("cb-pairing-card", lr);
 // src/views/devices-view.ts
-var lr = class extends k {
+var ur = class extends k {
 	static {
 		this.properties = {
 			hass: { attribute: !1 },
@@ -5349,7 +5356,7 @@ var lr = class extends k {
 	}
 	async _run(e) {
 		try {
-			await e(), or(this);
+			await e(), sr(this);
 		} catch (e) {
 			$(e);
 		}
@@ -5459,16 +5466,16 @@ var lr = class extends k {
     `];
 	}
 };
-customElements.define("cb-devices-view", lr);
+customElements.define("cb-devices-view", ur);
 // src/views/history-view.ts
-var ur = {
+var dr = {
 	ringing: "mdi:phone-ring",
 	answered: "mdi:phone-in-talk",
 	ended: "mdi:phone-hangup",
 	declined: "mdi:phone-remove",
 	missed: "mdi:phone-missed",
 	cancelled: "mdi:phone-cancel"
-}, dr = class extends k {
+}, fr = class extends k {
 	static {
 		this.properties = {
 			hass: { attribute: !1 },
@@ -5508,7 +5515,7 @@ var ur = {
               <div class="card list">
                 ${this._calls.map((e) => w`
                     <div class="entry">
-                      <ha-icon icon=${ur[e.state] ?? "mdi:phone"}></ha-icon>
+                      <ha-icon icon=${dr[e.state] ?? "mdi:phone"}></ha-icon>
                       <div class="info">
                         <div>${this._definitionName(e.definition_id)}</div>
                         <div class="muted">
@@ -5543,29 +5550,29 @@ var ur = {
     `];
 	}
 };
-customElements.define("cb-history-view", dr);
+customElements.define("cb-history-view", fr);
 // src/views/settings-view.ts
-var fr = 18555, pr = { number: {
+var pr = 18555, mr = { number: {
 	min: 0,
 	max: 6e4,
 	step: 100,
 	mode: "box",
 	unit_of_measurement: "ms"
-} }, mr = {
+} }, hr = {
 	hls_buffer_ms: "Buffer before playing",
 	hls_live_offset_ms: "Distance from live"
-}, hr = {
+}, gr = {
 	hls_buffer_ms: "Video the HLS player collects before showing it. Empty: the player default (2500 ms). Lower starts sooner, but may stutter on mobile networks.",
 	hls_live_offset_ms: "How far behind real time the HLS player stays. Empty: the value of the stream."
-}, gr = {
+}, _r = {
 	enabled: "WebRTC through an open port",
 	host: "Public address",
 	port: "External TCP port"
-}, _r = {
+}, vr = {
 	enabled: "Lets phones away from home use WebRTC (lowest delay) by reaching the go2rtc of Home Assistant directly. Requires forwarding a TCP port of the router to port 18555 of Home Assistant.",
 	host: "Empty: the address the phone uses to reach Home Assistant.",
-	port: `The port open on the router (default ${fr}; it may differ with a destination NAT).`
-}, vr = (e) => typeof e == "number" ? e : null, yr = class extends k {
+	port: `The port open on the router (default ${pr}; it may differ with a destination NAT).`
+}, yr = (e) => typeof e == "number" ? e : null, br = class extends k {
 	static {
 		this.properties = {
 			hass: { attribute: !1 },
@@ -5598,8 +5605,8 @@ var fr = 18555, pr = { number: {
 		let t = this._settings.stream;
 		this._settings = { stream: {
 			...t,
-			hls_buffer_ms: vr(e.hls_buffer_ms),
-			hls_live_offset_ms: vr(e.hls_live_offset_ms)
+			hls_buffer_ms: yr(e.hls_buffer_ms),
+			hls_live_offset_ms: yr(e.hls_live_offset_ms)
 		} };
 	}
 	_onPort(e) {
@@ -5609,7 +5616,7 @@ var fr = 18555, pr = { number: {
 			webrtc_port: {
 				enabled: !!e.enabled,
 				host: (e.host ?? "").trim(),
-				port: typeof e.port == "number" ? e.port : fr
+				port: typeof e.port == "number" ? e.port : pr
 			}
 		} };
 	}
@@ -5630,14 +5637,14 @@ var fr = 18555, pr = { number: {
           </p>
           ${M(this.hass, [{
 			name: "hls_buffer_ms",
-			selector: pr
+			selector: mr
 		}, {
 			name: "hls_live_offset_ms",
-			selector: pr
+			selector: mr
 		}], {
 			hls_buffer_ms: t.hls_buffer_ms ?? void 0,
 			hls_live_offset_ms: t.hls_live_offset_ms ?? void 0
-		}, mr, (e) => this._onHls(e), hr)}
+		}, hr, (e) => this._onHls(e), gr)}
         </div>
 
         <div class="card stack">
@@ -5667,7 +5674,7 @@ var fr = 18555, pr = { number: {
 				} },
 				disabled: !n.enabled
 			}
-		], n, gr, (e) => this._onPort(e), _r)}
+		], n, _r, (e) => this._onPort(e), vr)}
         </div>
 
         <div class="row end">
@@ -5691,8 +5698,8 @@ var fr = 18555, pr = { number: {
 	}
 };
 // src/calltrigger-panel.ts
-customElements.define("cb-settings-view", yr), ar();
-var br = [
+customElements.define("cb-settings-view", br), or();
+var xr = [
 	[
 		"calls",
 		"Calls",
@@ -5713,7 +5720,7 @@ var br = [
 		"Settings",
 		"mdi:cog"
 	]
-], xr = class extends k {
+], Sr = class extends k {
 	static {
 		this.properties = {
 			hass: { attribute: !1 },
@@ -5761,7 +5768,7 @@ var br = [
       </div>
       ${this._editing ? E : w`
             <nav class="tabs">
-              ${br.map(([e, t, n]) => w`
+              ${xr.map(([e, t, n]) => w`
                   <button
                     class="tab ${this._tab === e ? "selected" : ""}"
                     @click=${() => this._tab = e}
@@ -5883,5 +5890,5 @@ var br = [
     `];
 	}
 };
-customElements.define("calltrigger-panel", xr);
-export { xr as CallTriggerPanel };
+customElements.define("calltrigger-panel", Sr);
+export { Sr as CallTriggerPanel };

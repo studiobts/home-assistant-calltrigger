@@ -24,7 +24,6 @@ from typing import Any
 from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_call_later
-from homeassistant.helpers.script import Script
 from homeassistant.util import dt as dt_util
 
 from . import data_sources, streams
@@ -47,7 +46,6 @@ from .devices import DeviceManager
 from .models import ActionConfig, Call, CallDefinition, CallState, Device
 from .relay import RelayClient
 from .store import CallTriggerStore
-from .validation import async_validate_sequence
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -84,7 +82,6 @@ class CallManager:
         self._last_start: dict[str, float] = {}
         self._listeners: dict[str, list[CallListener]] = {}
         self._unsub_cleanups: list[Callable[[], None]] = []
-        self._scripts: dict[tuple[str, str], tuple[list[Any], Script]] = {}
 
     # Queries ---------------------------------------------------------------
 
@@ -154,13 +151,27 @@ class CallManager:
         self._add_to_history(call)
         self._prepare_streams(call, definition)
 
-        await data_sources.async_collect(
-            self._hass, call, definition.get("data_sources", [])
-        )
+        # Texts and entity lists are immediate; snapshots may take seconds with
+        # a slow camera, so the phones ring first and receive them as a call
+        # update (subscribe_call) as soon as they are ready.
+        sources = definition.get("data_sources", [])
+        data_sources.collect_now(self._hass, call, sources)
         self._schedule_timeout(call, ring.get("timeout", DEFAULT_RING_TIMEOUT))
         self._fire(EVENT_CALL_STARTED, call, extra={"source": source or {}})
+        if data_sources.has_snapshots(sources):
+            self._hass.async_create_background_task(
+                self._async_collect_snapshots(call, sources),
+                f"{DOMAIN} snapshots {call.id}",
+            )
         await self._push_incoming(call, targets)
         return call
+
+    async def _async_collect_snapshots(
+        self, call: Call, sources: list[dict[str, Any]]
+    ) -> None:
+        """Take the snapshots of a call, then tell the subscribed phones."""
+        await data_sources.async_collect_snapshots(self._hass, call, sources)
+        self._notify(call)
 
     @callback
     def _prepare_streams(self, call: Call, definition: CallDefinition) -> None:
@@ -281,27 +292,25 @@ class CallManager:
     async def _run_script(
         self, call: Call, action: ActionConfig, device: Device, code: str | None
     ) -> None:
-        """Run the action sequence of a button.
+        """Start the script of a button, without waiting for its end.
 
-        Variables available to its templates: ``code`` (typed in the app),
-        ``call`` (the call, including its collected data) and the variables
-        passed to ``calltrigger.trigger_call``.
+        Variables passed to the script: ``code`` (typed in the app), ``call``
+        (the call, including its collected data) and the variables passed to
+        ``calltrigger.trigger_call``.
         """
-        key = (call.definition_id, action["id"])
-        sequence = action.get("sequence", [])
-        cached = self._scripts.get(key)
-        # Scripts are kept: Home Assistant tracks every Script instance.
-        if cached is None or cached[0] != sequence:
-            validated = await async_validate_sequence(self._hass, sequence)
-            cached = (
-                sequence,
-                Script(self._hass, validated, f"{DOMAIN} {action['label']}", DOMAIN),
-            )
-            self._scripts[key] = cached
-        # The sequence runs as the user owning the device, so Home Assistant
+        entity_id = action.get("script", "")
+        if self._hass.states.get(entity_id) is None:
+            raise CallError("The script of this action does not exist")
+        # The script runs as the user owning the device, so Home Assistant
         # applies that user's permissions to the entities it controls.
-        await cached[1].async_run(
-            {**call.variables, "code": code, "call": call.as_dict()},
+        await self._hass.services.async_call(
+            "script",
+            "turn_on",
+            {
+                "entity_id": entity_id,
+                "variables": {**call.variables, "code": code, "call": call.as_dict()},
+            },
+            blocking=True,
             context=Context(user_id=device.user_id),
         )
 

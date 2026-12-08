@@ -29,8 +29,8 @@ class ActionConfig(TypedDict):
     """What a button of the call screen does (its look is in the button element).
 
     ``kind`` is one of:
-    - ``script``: runs ``sequence``, a Home Assistant action sequence (same
-      format as the actions of an automation);
+    - ``script``: starts ``script``, a Home Assistant script entity: its mode
+      (single, parallel, queued...), traces and editor are Home Assistant's;
     - ``acknowledge``: takes the call over and stops ringing elsewhere;
     - ``hangup``: ends the call;
     - ``tel`` / ``url``: handled by the app only, never by the integration.
@@ -39,7 +39,7 @@ class ActionConfig(TypedDict):
     id: str
     kind: str
     label: str
-    sequence: NotRequired[list[dict[str, Any]]]
+    script: NotRequired[str]
     # The app asks for a code (e.g. alarm PIN), available as {{ code }}.
     requires_code: NotRequired[bool]
     close_call_after: NotRequired[bool]

@@ -119,7 +119,7 @@ HARDWARE_SCHEMA = vol.Schema(
 def _app_definition(definition: CallDefinition) -> dict[str, Any]:
     """Return the part of a definition the app needs.
 
-    Triggers, conditions, targets and the action sequences stay in Home
+    Triggers, conditions, targets and the scripts of the actions stay in Home
     Assistant: the app only receives what it must render.
     """
     ring = definition.get("ring", {})

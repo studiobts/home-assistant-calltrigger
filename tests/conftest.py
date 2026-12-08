@@ -49,6 +49,7 @@ async def setup_integration(
     clients act as paired phones (``test_pairing`` covers the real pairing).
     """
     await async_setup_component(hass, "http", {})
+    await async_setup_component(hass, "script", {"script": SCRIPTS})
     entry = MockConfigEntry(domain=DOMAIN, title="CallTrigger")
     entry.add_to_hass(hass)
     await hass.config_entries.async_setup(entry.entry_id)
@@ -72,6 +73,29 @@ def paired_client(hass: HomeAssistant, hass_ws_client, hass_admin_user):
         return await hass_ws_client(hass, token)
 
     return make
+
+
+# Scripts of the buttons of DOORBELL.
+SCRIPTS = {
+    "open_door": {
+        "sequence": [
+            {
+                "action": "input_boolean.turn_on",
+                "target": {"entity_id": "input_boolean.door"},
+            }
+        ]
+    },
+    "disarm": {
+        "mode": "parallel",
+        "sequence": [
+            {
+                "action": "input_text.set_value",
+                "target": {"entity_id": "input_text.code"},
+                "data": {"value": "{{ code }}"},
+            }
+        ],
+    },
+}
 
 
 def new_key() -> str:
@@ -119,12 +143,7 @@ DOORBELL = {
             "id": "open",
             "kind": "script",
             "label": "Open",
-            "sequence": [
-                {
-                    "action": "input_boolean.turn_on",
-                    "target": {"entity_id": "input_boolean.door"},
-                }
-            ],
+            "script": "script.open_door",
             "close_call_after": True,
         },
         {
@@ -132,13 +151,7 @@ DOORBELL = {
             "kind": "script",
             "label": "Disarm",
             "requires_code": True,
-            "sequence": [
-                {
-                    "action": "input_text.set_value",
-                    "target": {"entity_id": "input_text.code"},
-                    "data": {"value": "{{ code }}"},
-                }
-            ],
+            "script": "script.disarm",
         },
         {"id": "call_police", "kind": "tel", "label": "112", "target": "112"},
     ],
