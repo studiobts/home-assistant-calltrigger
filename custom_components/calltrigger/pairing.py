@@ -3,7 +3,9 @@
 The panel creates a one-time code for a Home Assistant user; the QR holds the
 external address of Home Assistant and the code. The app exchanges the code
 (``PairView``) for a long-lived access token of that user, listed in the
-user's profile and revocable there like any other. Codes are random, valid
+user's profile and revocable there like any other. The token is the only
+way a phone can register (see ``register_device``): the store keeps the ids
+of the tokens created here. Codes are random, valid
 for ``PAIRING_CODE_TTL`` and used once, and only kept in memory: the QR is
 worthless after it has been used or has expired.
 """
@@ -18,6 +20,8 @@ import time
 from homeassistant.auth.models import TOKEN_TYPE_LONG_LIVED_ACCESS_TOKEN
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
+
+from .store import CallTriggerStore
 
 PAIRING_CODE_TTL = 600  # seconds
 # Tokens of paired phones last as long as Home Assistant's own long-lived ones.
@@ -35,9 +39,10 @@ class PairingCode:
 class PairingCodes:
     """One-time codes, in memory."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(self, hass: HomeAssistant, store: CallTriggerStore) -> None:
         """Start with no code."""
         self._hass = hass
+        self._store = store
         self._codes: dict[str, PairingCode] = {}
 
     @callback
@@ -60,13 +65,20 @@ class PairingCodes:
             return None
         # The name must be unique among the long-lived tokens of the user.
         stamp = dt_util.now().strftime("%Y-%m-%d %H:%M:%S")
+        names = {token.client_name for token in user.refresh_tokens.values()}
+        name = f"CallTrigger: {phone_name} ({stamp})"
+        suffix = 2
+        while name in names:
+            name = f"CallTrigger: {phone_name} ({stamp}, {suffix})"
+            suffix += 1
         refresh_token = await self._hass.auth.async_create_refresh_token(
             user,
-            client_name=f"CallTrigger: {phone_name} ({stamp})",
+            client_name=name,
             client_icon="mdi:cellphone-sound",
             token_type=TOKEN_TYPE_LONG_LIVED_ACCESS_TOKEN,
             access_token_expiration=TOKEN_LIFETIME,
         )
+        self._store.async_add_pairing_token(refresh_token.id)
         return self._hass.auth.async_create_access_token(refresh_token)
 
     def _drop_expired(self) -> None:

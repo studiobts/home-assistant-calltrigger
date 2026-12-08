@@ -11,7 +11,7 @@ const definition = (): CallDefinition => ({
   priority: "normal",
   triggers: [],
   conditions: [],
-  targets: { device_ids: [], user_ids: [] },
+  targets: { all: true, device_ids: [], user_ids: [] },
   ring: {},
   data_sources: [],
   actions: [],

@@ -40,6 +40,7 @@ async def async_validate_definition(
     except vol.Invalid as err:
         raise InvalidDefinition(f"Screens: {err}") from err
     _validate_references(definition)
+    _validate_targets(definition)
     try:
         await async_validate_triggers(hass, definition.get("triggers", []))
     except (vol.Invalid, HomeAssistantError) as err:
@@ -55,6 +56,22 @@ async def async_validate_definition(
             await async_validate_sequence(hass, action.get("sequence", []))
         except (vol.Invalid, HomeAssistantError) as err:
             raise InvalidDefinition(f"Action {action['label']}: {err}") from err
+
+
+def _selects_devices(targets: dict | None) -> bool:
+    return bool(
+        targets
+        and (targets.get("all") or targets.get("device_ids") or targets.get("user_ids"))
+    )
+
+
+def _validate_targets(definition: CallDefinition) -> None:
+    """A call must ring someone: every device or the listed devices and users."""
+    if not _selects_devices(definition.get("targets")):
+        raise InvalidDefinition("Targets: choose every device, devices or users")
+    escalation = definition.get("ring", {}).get("escalation")
+    if escalation and not _selects_devices(escalation.get("targets")):
+        raise InvalidDefinition("Escalation: choose every device, devices or users")
 
 
 def _validate_references(definition: CallDefinition) -> None:

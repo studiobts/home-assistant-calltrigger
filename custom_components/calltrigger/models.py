@@ -18,8 +18,9 @@ from homeassistant.core import CALLBACK_TYPE
 
 
 class TargetsConfig(TypedDict):
-    """Devices and users to call. Both empty means every device."""
+    """Devices to call: every device (``all``), or the listed devices and users."""
 
+    all: bool
     device_ids: list[str]
     user_ids: list[str]
 
@@ -76,6 +77,9 @@ class Device:
     relay_token: str
     # Base64 AES-256 key used to encrypt push payloads for this device.
     encryption_key: str
+    # Home Assistant refresh token created by the pairing of this phone: the
+    # phone only works with it, and it is deleted with the device.
+    refresh_token_id: str
     # Plan reported by the app at every registration (free, trial, pro).
     plan: str = "free"
     # Manufacturer, model and screen metrics reported by the app, used by the
@@ -92,7 +96,7 @@ class Device:
     def as_public_dict(self) -> dict[str, Any]:
         """Serialize for the panel, without secrets."""
         data = self.as_dict()
-        for secret in ("relay_token", "encryption_key"):
+        for secret in ("relay_token", "encryption_key", "refresh_token_id"):
             data.pop(secret)
         data["push_ready"] = bool(self.relay_token)
         return data

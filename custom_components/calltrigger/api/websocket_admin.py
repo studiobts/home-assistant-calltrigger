@@ -152,7 +152,7 @@ def ws_devices_update(
 def ws_devices_revoke(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Revoke a device."""
+    """Revoke a device and delete its token: the phone loses every access."""
     if (data := _runtime(hass, connection, msg)) is None:
         return
     if msg["device_id"] not in data.devices.devices:
@@ -173,7 +173,7 @@ def ws_devices_revoke(
 async def ws_devices_delete(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Delete a device. The phone has to be paired again to receive calls.
+    """Delete a device and its token. The phone has to be paired again.
 
     Its place in this home at the relay is freed for another phone.
     """
@@ -241,6 +241,9 @@ SETTINGS_SCHEMA = vol.Schema(
     {
         vol.Required("type"): f"{DOMAIN}/pairing/create",
         vol.Optional("user_id"): str,
+        # Internal address: for phones that reach Home Assistant only at home
+        # or through a VPN.
+        vol.Optional("internal", default=False): bool,
     }
 )
 @websocket_api.require_admin
@@ -256,14 +259,24 @@ async def ws_pairing_create(
         connection.send_error(msg["id"], "invalid_user", "Choose an active user")
         return
     try:
-        # The phone must reach Home Assistant from outside the home too.
-        url = get_url(hass, allow_internal=False, allow_ip=False)
+        if msg["internal"]:
+            url = get_url(hass, allow_external=False, allow_cloud=False)
+        else:
+            # The phone reaches Home Assistant from outside the home too.
+            url = get_url(hass, allow_internal=False, allow_ip=False)
     except NoURLAvailableError:
-        connection.send_error(
-            msg["id"],
-            "no_external_url",
-            "Set the external address of Home Assistant (Settings, System, Network) or use Home Assistant Cloud",
-        )
+        if msg["internal"]:
+            connection.send_error(
+                msg["id"],
+                "no_internal_url",
+                "Set the local address of Home Assistant (Settings, System, Network)",
+            )
+        else:
+            connection.send_error(
+                msg["id"],
+                "no_external_url",
+                "Set the external address of Home Assistant (Settings, System, Network) or use Home Assistant Cloud",
+            )
         return
     code, expires_at = data.pairing.async_create(user.id)
     connection.send_result(

@@ -63,7 +63,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CallTriggerConfigEntry) 
 
     triggers = TriggerManager(hass, on_trigger)
     entry.runtime_data = CallTriggerData(
-        store, relay, devices, calls, triggers, PairingCodes(hass)
+        store, relay, devices, calls, triggers, PairingCodes(hass, store)
     )
 
     @callback
@@ -91,12 +91,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: CallTriggerConfigEntry) 
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: CallTriggerConfigEntry) -> bool:
+async def async_unload_entry(
+    hass: HomeAssistant, entry: CallTriggerConfigEntry
+) -> bool:
     """Stop CallTrigger. The ``async_on_unload`` callbacks do the rest."""
     async_remove_panel(hass)
     return True
 
 
-async def async_remove_entry(hass: HomeAssistant, entry: CallTriggerConfigEntry) -> None:
+async def async_remove_entry(
+    hass: HomeAssistant, entry: CallTriggerConfigEntry
+) -> None:
     """Delete the stored configuration when the integration is removed."""
     await CallTriggerStore(hass).async_remove()

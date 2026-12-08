@@ -121,8 +121,11 @@
   "$defs": {
     "targets": {
       "type": "object",
-      "description": "Both lists empty means every device.",
+      "description": "Who rings: every paired device (all), or the listed devices and the devices of the listed users. A call must select someone.",
       "properties": {
+        "all": {
+          "type": "boolean"
+        },
         "device_ids": {
           "type": "array",
           "items": {

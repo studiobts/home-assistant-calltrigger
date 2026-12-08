@@ -57,8 +57,12 @@ export const api = {
     hass.callWS<CallRecord[]>({ type: `${P}/history` }),
 
   /** One-time QR link to pair a new phone as `userId`. */
-  createPairing: (hass: HomeAssistant, userId: string) =>
-    hass.callWS<{ url: string; expires_at: number; link: string }>({ type: `${P}/pairing/create`, user_id: userId }),
+  createPairing: (hass: HomeAssistant, userId: string, internal: boolean) =>
+    hass.callWS<{ url: string; expires_at: number; link: string }>({
+      type: `${P}/pairing/create`,
+      user_id: userId,
+      internal,
+    }),
 
   /** Home Assistant users (built-in admin command). */
   listUsers: async (hass: HomeAssistant) =>
