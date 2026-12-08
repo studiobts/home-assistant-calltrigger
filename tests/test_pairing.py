@@ -15,9 +15,9 @@ from .test_integration import _cmd
 EXTERNAL = "https://ha.example.com"
 
 
-async def _code(hass: HomeAssistant, hass_ws_client, **extra) -> dict:
+async def _code(hass: HomeAssistant, hass_ws_client, user_id: str, **extra) -> dict:
     client = await hass_ws_client(hass)
-    return await _cmd(client, type=f"{DOMAIN}/pairing/create", **extra)
+    return await _cmd(client, type=f"{DOMAIN}/pairing/create", user_id=user_id, **extra)
 
 
 async def test_code_exchanged_once_for_a_token(
@@ -29,7 +29,7 @@ async def test_code_exchanged_once_for_a_token(
 ) -> None:
     """The QR link carries the external address and a code; the code gives a token once."""
     await async_process_ha_core_config(hass, {"external_url": EXTERNAL})
-    result = (await _code(hass, hass_ws_client))["result"]
+    result = (await _code(hass, hass_ws_client, hass_admin_user.id))["result"]
     link = urlparse(result["link"])
     assert (link.scheme, link.netloc) == ("calltrigger", "pair")
     query = parse_qs(link.query)
@@ -50,11 +50,15 @@ async def test_code_exchanged_once_for_a_token(
 
 
 async def test_expired_and_wrong_codes_refused(
-    hass: HomeAssistant, setup_integration, hass_ws_client, hass_client_no_auth
+    hass: HomeAssistant,
+    setup_integration,
+    hass_ws_client,
+    hass_client_no_auth,
+    hass_admin_user,
 ) -> None:
     """A code expires; a made-up one never works."""
     await async_process_ha_core_config(hass, {"external_url": EXTERNAL})
-    link = (await _code(hass, hass_ws_client))["result"]["link"]
+    link = (await _code(hass, hass_ws_client, hass_admin_user.id))["result"]["link"]
     code = parse_qs(urlparse(link).query)["code"][0]
     http = await hass_client_no_auth()
     with patch(
@@ -76,17 +80,20 @@ async def test_chosen_user_and_checks(
     hass_client_no_auth,
     hass_read_only_user,
 ) -> None:
-    """Another user can be chosen; an unknown user or no external address is refused."""
-    response = await _code(hass, hass_ws_client)
+    """The user must be chosen (no default); an unknown user or no external
+    address is refused.
+    """
+    response = await _code(hass, hass_ws_client, hass_read_only_user.id)
     assert response["error"]["code"] == "no_external_url"
 
     await async_process_ha_core_config(hass, {"external_url": EXTERNAL})
-    assert (await _code(hass, hass_ws_client, user_id="missing"))["error"][
+    client = await hass_ws_client(hass)
+    response = await _cmd(client, type=f"{DOMAIN}/pairing/create")
+    assert response["error"]["code"] == "invalid_format"
+    assert (await _code(hass, hass_ws_client, "missing"))["error"][
         "code"
     ] == "invalid_user"
-    link = (await _code(hass, hass_ws_client, user_id=hass_read_only_user.id))[
-        "result"
-    ]["link"]
+    link = (await _code(hass, hass_ws_client, hass_read_only_user.id))["result"]["link"]
     code = parse_qs(urlparse(link).query)["code"][0]
     http = await hass_client_no_auth()
     token = (
@@ -102,5 +109,5 @@ async def test_only_admins_create_codes(
 ) -> None:
     """Pairing codes are created by admins only."""
     client = await hass_ws_client(hass, hass_read_only_access_token)
-    response = await _cmd(client, type=f"{DOMAIN}/pairing/create")
+    response = await _cmd(client, type=f"{DOMAIN}/pairing/create", user_id="x")
     assert response["error"]["code"] == "unauthorized"

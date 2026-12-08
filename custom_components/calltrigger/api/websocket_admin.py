@@ -236,7 +236,7 @@ SETTINGS_SCHEMA = vol.Schema(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/pairing/create",
-        vol.Optional("user_id"): str,
+        vol.Required("user_id"): str,
         # Internal address: for phones that reach Home Assistant only at home
         # or through a VPN.
         vol.Optional("internal", default=False): bool,
@@ -247,10 +247,10 @@ SETTINGS_SCHEMA = vol.Schema(
 async def ws_pairing_create(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """One-time code and QR link to pair a new phone as ``user_id`` (default: the admin)."""
+    """One-time code and QR link to pair a new phone as ``user_id``."""
     if not (data := _runtime(hass, connection, msg)):
         return
-    user = await hass.auth.async_get_user(msg.get("user_id", connection.user.id))
+    user = await hass.auth.async_get_user(msg["user_id"])
     if user is None or not user.is_active or user.system_generated:
         connection.send_error(msg["id"], "invalid_user", "Choose an active user")
         return
