@@ -165,7 +165,7 @@ def _app_definition(definition: CallDefinition) -> dict[str, Any]:
         vol.Required("app_version"): vol.All(str, vol.Length(max=32)),
         # Missing while the phone cannot register with the relay (no push
         # service, relay unreachable): the device works, but cannot ring.
-        vol.Optional("relay_token", default=""): vol.All(str, vol.Length(max=4096)),
+        vol.Optional("relay_token", default=""): vol.All(str, vol.Length(max=128)),
         vol.Required("encryption_key"): vol.All(str, _encryption_key),
         vol.Required("plan"): vol.In(PLANS),
         vol.Optional("hardware"): HARDWARE_SCHEMA,

@@ -10,7 +10,6 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import instance_id
-import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 from ..const import DOMAIN, PAIR_LINK, PROTOCOL_VERSION
@@ -61,12 +60,8 @@ def ws_definitions_list(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/definitions/save",
-        # The panel builds the definition following the JSON schema; only the
-        # fields used as identifiers are checked here.
-        vol.Required("definition"): vol.Schema(
-            {vol.Required("id"): cv.slug, vol.Required("name"): str},
-            extra=vol.ALLOW_EXTRA,
-        ),
+        # Fully validated by async_validate_definition.
+        vol.Required("definition"): dict,
     }
 )
 @websocket_api.require_admin
@@ -78,12 +73,12 @@ async def ws_definitions_save(
     if (data := _runtime(hass, connection, msg)) is None:
         return
     try:
-        await async_validate_definition(hass, msg["definition"])
+        definition = await async_validate_definition(hass, msg["definition"])
     except InvalidDefinition as err:
         connection.send_error(msg["id"], "invalid_definition", str(err))
         return
-    data.store.async_set_definition(msg["definition"])
-    connection.send_result(msg["id"], msg["definition"])
+    data.store.async_set_definition(definition)
+    connection.send_result(msg["id"], definition)
 
 
 @websocket_api.websocket_command(

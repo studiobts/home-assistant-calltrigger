@@ -18,6 +18,7 @@ from custom_components.calltrigger.const import (
     EVENT_CALL_ANSWERED,
     EVENT_CALL_MISSED,
     PANEL_URL_PATH,
+    RELAY_URL,
 )
 from custom_components.calltrigger.security.crypto import (
     decrypt_payload,
@@ -603,3 +604,124 @@ async def test_missing_script_is_reported(
         action_id="open",
     )
     assert response["error"]["code"] == "call_error"
+
+
+async def test_trigger_variable_reaches_templates(
+    hass: HomeAssistant, setup_integration, pushes, hass_ws_client
+) -> None:
+    """Templates see ``trigger`` as in an automation."""
+    admin = await hass_ws_client(hass)
+    await _register(admin, DEVICE_A, new_key())
+    definition = copy.deepcopy(DOORBELL)
+    definition["data_sources"][0]["template"] = "By {{ trigger.to_state.state }}"
+    await _cmd(admin, type=f"{DOMAIN}/definitions/save", definition=definition)
+    await hass.async_block_till_done()
+
+    hass.states.async_set("binary_sensor.doorbell", "on")
+    await hass.async_block_till_done()
+    push = next(p for p in pushes if p["kind"] == "incoming_call")
+    assert push["payload"]["texts"] == {"title": "By on"}
+
+
+async def test_malformed_definitions_refused(
+    hass: HomeAssistant, setup_integration, hass_ws_client
+) -> None:
+    """The whole shape is checked, not only what Home Assistant runs."""
+    admin = await hass_ws_client(hass)
+    for change in (
+        {"data_sources": [{"id": "x", "kind": "camera"}]},
+        {"data_sources": [{"id": "x", "kind": "snapshot"}]},
+        {"ring": {"timeout": "soon"}},
+        {"actions": [{"id": "x", "kind": "fly", "label": "X"}]},
+        {"priority": "urgent"},
+        {"unexpected": True},
+    ):
+        definition = copy.deepcopy(DOORBELL) | change
+        response = await _cmd(
+            admin, type=f"{DOMAIN}/definitions/save", definition=definition
+        )
+        assert response["error"]["code"] == "invalid_definition", change
+
+
+async def test_unload_cancels_calls_and_saves(
+    hass: HomeAssistant, setup_integration, pushes, hass_ws_client, hass_storage
+) -> None:
+    """Unloading stops the ringing phones and writes the pending changes."""
+    admin = await hass_ws_client(hass)
+    await _register(admin, DEVICE_A, new_key())
+    await _cmd(admin, type=f"{DOMAIN}/definitions/save", definition=DOORBELL)
+    await hass.services.async_call(
+        DOMAIN, "trigger_call", {"call_id": "front_door"}, blocking=True
+    )
+    pushes.clear()
+
+    await hass.config_entries.async_unload(setup_integration.entry_id)
+    assert [(p["kind"], p["payload"]["state"]) for p in pushes] == [
+        ("call_cancelled", "cancelled")
+    ]
+    stored = hass_storage[DOMAIN]["data"]
+    assert [d["id"] for d in stored["definitions"]] == ["front_door"]
+
+
+async def test_device_gone_at_the_relay_stops_pushes(
+    hass: HomeAssistant, hass_ws_client, aioclient_mock
+) -> None:
+    """A 410 of the relay forgets the relay token of the phone."""
+    await async_setup_component(hass, "http", {})
+    entry = MockConfigEntry(domain=DOMAIN, title="CallTrigger")
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    data = entry.runtime_data
+    data.devices.async_register(
+        device_id=DEVICE_A,
+        user_id="user",
+        name="Phone",
+        platform="android",
+        app_version="1",
+        relay_token="token",
+        encryption_key=new_key(),
+        refresh_token_id="refresh",
+        plan="free",
+        hardware=None,
+    )
+    aioclient_mock.post(f"{RELAY_URL}/push", status=410)
+
+    device = data.devices.devices[DEVICE_A]
+    assert not await data.relay.async_push(device, "config_updated", {}, False)
+    assert data.devices.devices[DEVICE_A].relay_token == ""
+
+
+async def test_cancel_while_snapshots_are_taken(
+    hass: HomeAssistant, setup_integration, pushes, hass_ws_client
+) -> None:
+    """A call cancelled before its snapshots arrive stays cancelled."""
+    admin = await hass_ws_client(hass)
+    await _register(admin, DEVICE_A, new_key())
+    definition = copy.deepcopy(DOORBELL)
+    definition["data_sources"].append(
+        {"id": "snap", "kind": "snapshot", "entity_id": "camera.doorbell"}
+    )
+    await _cmd(admin, type=f"{DOMAIN}/definitions/save", definition=definition)
+    camera_ready = asyncio.Event()
+
+    async def slow_image(*args, **kwargs):
+        await camera_ready.wait()
+        return Image(content_type="image/jpeg", content=b"jpeg")
+
+    with patch("homeassistant.components.camera.async_get_image", slow_image):
+        await hass.services.async_call(
+            DOMAIN, "trigger_call", {"call_id": "front_door"}, blocking=True
+        )
+        await hass.services.async_call(
+            DOMAIN, "cancel_call", {"call_id": "front_door"}, blocking=True
+        )
+        camera_ready.set()
+        await hass.async_block_till_done()
+
+    assert [p["kind"] for p in pushes if p["kind"] != "config_updated"] == [
+        "incoming_call",
+        "call_cancelled",
+    ]
+    call = next(iter(setup_integration.runtime_data.calls.calls.values()))
+    assert call.state == "cancelled"

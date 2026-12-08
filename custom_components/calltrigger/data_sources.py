@@ -5,7 +5,8 @@ Supported source kinds:
   so that a slow camera never delays the ring; the phones receive it as a
   call update. The image stays in memory and is served to the app by the
   authenticated image view;
-- ``template``: Jinja ``template`` rendered with the call variables;
+- ``template``: Jinja ``template`` rendered with the call variables and
+  ``trigger`` (as in an automation);
 - ``active_entities``: the ``entity_ids`` currently in ``state`` (e.g. the
   alarm zones that are open).
 
@@ -53,7 +54,7 @@ async def _snapshot(hass: HomeAssistant, call: Call, source: dict[str, Any]) -> 
 def _template(hass: HomeAssistant, call: Call, source: dict[str, Any]) -> Any:
     try:
         return Template(source["template"], hass).async_render(
-            call.variables, parse_result=False
+            call.template_variables, parse_result=False
         )
     except TemplateError as err:
         _LOGGER.warning("Template %s failed: %s", source["id"], err)

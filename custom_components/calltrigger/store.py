@@ -150,6 +150,10 @@ class CallTriggerStore:
         self.devices.pop(device_id, None)
         self._definitions_changed()
 
+    async def async_flush(self) -> None:
+        """Write the pending changes now (unload: a new store reads the file)."""
+        await self._store.async_save(self._data_to_save())
+
     async def async_remove(self) -> None:
         """Delete the storage file (used when the config entry is removed)."""
         await self._store.async_remove()

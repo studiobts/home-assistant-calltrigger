@@ -124,6 +124,10 @@ class Call:
     # Devices the call has been sent to (grows on escalation).
     device_ids: set[str]
     variables: dict[str, Any] = field(default_factory=dict)
+    # ``trigger`` variable of the trigger that started the call (empty when
+    # started by the service): available to the templates and the scripts,
+    # never sent to the phones (it holds Home Assistant objects).
+    trigger: dict[str, Any] = field(default_factory=dict)
     overrides: dict[str, Any] = field(default_factory=dict)
     # Results of the definition data sources (snapshots are only referenced).
     data: dict[str, Any] = field(default_factory=dict)
@@ -133,6 +137,11 @@ class Call:
     escalated: bool = False
     ended_at: str | None = None
     unsub_timeout: CALLBACK_TYPE | None = None
+
+    @property
+    def template_variables(self) -> dict[str, Any]:
+        """Variables of the templates and scripts of the call."""
+        return {**self.variables, "trigger": self.trigger}
 
     @property
     def is_active(self) -> bool:
