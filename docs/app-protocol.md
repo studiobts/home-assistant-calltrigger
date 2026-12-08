@@ -8,7 +8,8 @@ received at pairing. All commands below are prefixed with `calltrigger/`.
 
 Pairing is the only way in: the app scans the QR code of the panel (Devices,
 "Pair a new phone"), or opens its link on the phone itself. The admin
-chooses the Home Assistant user the phone acts as (default: themselves); the
+chooses the Home Assistant user the phone acts as (no default: the choice is
+always explicit); the
 QR is the link `calltrigger://pair?url=<address>&code=<code>`, with a random
 code valid 10 minutes and usable once. The address is the external one, or
 the local one when the admin chooses it (phones that reach Home Assistant
@@ -18,7 +19,7 @@ only at home or through a VPN). The app exchanges the code:
 `{"access_token"}`, a long-lived access token of that user named
 "CallTrigger: <name> (<date>)", revocable in the user's profile. A wrong or
 expired code answers 401 and counts as a failed login (IP ban, if enabled).
-The admin command `calltrigger/pairing/create` `{user_id?, internal?}`
+The admin command `calltrigger/pairing/create` `{user_id, internal?}`
 returns `{url, link, expires_at}`; it fails with `no_external_url` when Home
 Assistant has no external address (or Home Assistant Cloud), and with
 `no_internal_url` when `internal` is set and there is no local address.

@@ -5222,7 +5222,7 @@ var lr = class extends k {
 		super.disconnectedCallback(), clearInterval(this._timer);
 	}
 	_start() {
-		this._open = !0, this._userId = this.hass.user.id, this._pairing = void 0, this._error = void 0;
+		this._open = !0, this._userId = void 0, this._pairing = void 0, this._error = void 0;
 	}
 	_close() {
 		this._open = !1, this._pairing = void 0, clearInterval(this._timer);

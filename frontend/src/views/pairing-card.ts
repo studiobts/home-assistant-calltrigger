@@ -57,7 +57,8 @@ export class CbPairingCard extends LitElement {
 
   private _start(): void {
     this._open = true;
-    this._userId = this.hass.user.id;
+    // No user preselected: the admin chooses on purpose who the phone acts as.
+    this._userId = undefined;
     this._pairing = undefined;
     this._error = undefined;
   }
