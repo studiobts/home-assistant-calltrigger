@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import copy
 from datetime import timedelta
 from unittest.mock import patch
@@ -119,7 +120,7 @@ async def test_full_call_flow(
     assert response["result"]["home_name"] == hass.config.location_name
     definition = response["result"]["definitions"][0]
     assert "triggers" not in definition
-    assert "sequence" not in definition["actions"][0]
+    assert "script" not in definition["actions"][0]
     assert definition["actions"][1]["requires_code"] is True
 
     # Debounced config push.
@@ -170,7 +171,7 @@ async def test_full_call_flow(
     )
     assert response["error"]["code"] == "call_error"
 
-    # The code typed in the app reaches the sequence as {{ code }}.
+    # The code typed in the app reaches the script as {{ code }}.
     response = await _cmd(
         admin,
         type=f"{DOMAIN}/run_action",
@@ -180,6 +181,7 @@ async def test_full_call_flow(
         code="1234",
     )
     assert response["success"]
+    await hass.async_block_till_done()
     assert hass.states.get("input_text.code").state == "1234"
 
     response = await _cmd(
@@ -190,6 +192,7 @@ async def test_full_call_flow(
         action_id="open",
     )
     assert response["success"]
+    await hass.async_block_till_done()
     assert hass.states.get("input_boolean.door").state == "on"
     assert response["result"]["state"] == "ended"
 
@@ -344,7 +347,7 @@ async def test_invalid_definition_refused(
         ("conditions", [{"condition": "state"}]),
         (
             "actions",
-            [{"id": "x", "kind": "script", "label": "X", "sequence": [{"action": 1}]}],
+            [{"id": "x", "kind": "script", "label": "X", "script": "script.missing"}],
         ),
     ):
         definition = copy.deepcopy(DOORBELL) | {key: broken}
@@ -531,3 +534,72 @@ async def test_targets_select_devices(
         admin, type=f"{DOMAIN}/definitions/save", definition=definition
     )
     assert response["error"]["code"] == "invalid_definition"
+
+
+async def test_ring_does_not_wait_for_snapshots(
+    hass: HomeAssistant, setup_integration, pushes, hass_ws_client
+) -> None:
+    """The push leaves before a slow camera answers; the snapshot follows as a
+    call update.
+    """
+    admin = await hass_ws_client(hass)
+    await _register(admin, DEVICE_A, new_key())
+    definition = copy.deepcopy(DOORBELL)
+    definition["data_sources"].append(
+        {"id": "snap", "kind": "snapshot", "entity_id": "camera.doorbell"}
+    )
+    await _cmd(admin, type=f"{DOMAIN}/definitions/save", definition=definition)
+
+    camera_ready = asyncio.Event()
+
+    async def slow_image(*args, **kwargs):
+        await camera_ready.wait()
+        return Image(content_type="image/jpeg", content=b"jpeg")
+
+    with patch("homeassistant.components.camera.async_get_image", slow_image):
+        await hass.services.async_call(
+            DOMAIN, "trigger_call", {"call_id": "front_door"}, blocking=True
+        )
+        push = next(p for p in pushes if p["kind"] == "incoming_call")
+        call_id = push["payload"]["call_id"]
+        assert push["payload"]["texts"] == {"title": "Ring"}
+
+        await admin.send_json_auto_id(
+            {
+                "type": f"{DOMAIN}/subscribe_call",
+                "device_id": DEVICE_A,
+                "call_id": call_id,
+            }
+        )
+        assert (await admin.receive_json())["success"]
+        first = await admin.receive_json()
+        assert "snap" not in first["event"]["data"]
+
+        camera_ready.set()
+        await hass.async_block_till_done()
+        update = await admin.receive_json()
+    assert update["event"]["data"]["snap"]["url"].endswith(f"/{call_id}/snap")
+
+
+async def test_missing_script_is_reported(
+    hass: HomeAssistant, setup_integration, pushes, hass_ws_client
+) -> None:
+    """A script deleted after the definition was saved fails as a call error."""
+    admin = await hass_ws_client(hass)
+    await _register(admin, DEVICE_A, new_key())
+    await _cmd(admin, type=f"{DOMAIN}/definitions/save", definition=DOORBELL)
+    await hass.services.async_call(
+        DOMAIN, "trigger_call", {"call_id": "front_door"}, blocking=True
+    )
+    call_id = next(p for p in pushes if p["kind"] == "incoming_call")["payload"][
+        "call_id"
+    ]
+    hass.states.async_remove("script.open_door")
+    response = await _cmd(
+        admin,
+        type=f"{DOMAIN}/run_action",
+        device_id=DEVICE_A,
+        call_id=call_id,
+        action_id="open",
+    )
+    assert response["error"]["code"] == "call_error"

@@ -261,17 +261,14 @@
             "type": "string"
           }
         },
-        "sequence": {
-          "type": "array",
-          "items": {
-            "type": "object"
-          },
-          "description": "kind=script: Home Assistant action sequence (native action editor format). Variables: code, call, trigger_call variables."
+        "script": {
+          "type": "string",
+          "description": "kind=script: entity id of the Home Assistant script started by the button (script.turn_on, without waiting). Variables: code, call, trigger_call variables."
         },
         "requires_code": {
           "type": "boolean",
           "default": false,
-          "description": "The app asks for a code, available to the sequence as {{ code }}."
+          "description": "The app asks for a code, available to the script as {{ code }}."
         }
       }
     },

@@ -101,7 +101,7 @@ const blockProblem = (e: ScreenElement | Background, d: CallDefinition): string 
     case "button": {
       const action = actionOf(d, e);
       if (!action?.label.trim()) return "enter the label";
-      if (action.kind === "script" && !action.sequence?.length) return "add at least one Home Assistant action";
+      if (action.kind === "script" && !action.script) return "choose the script";
       if (action.kind === "tel" && !PHONE_PATTERN.test(action.target ?? "")) return "enter a valid phone number";
       if (action.kind === "url" && !/^https?:\/\/\S+$/.test(action.target ?? "")) return "enter an address starting with http:// or https://";
       return null;
@@ -132,13 +132,13 @@ const design = async (hass: HomeAssistant, d: CallDefinition): Promise<Problems>
   const errors = await Promise.all(templates.map((s) => (s.kind === "template" ? templateError(hass, s.template) : undefined)));
   // Variables passed by trigger_call are unknown here: only real errors count.
   errors.forEach((error, i) => error && problems.push(`Template "${templates[i].kind === "template" ? templates[i].template : ""}": ${error}`));
-  for (const action of d.actions) {
-    if (action.kind !== "script" || !action.sequence?.length) continue;
-    const result = await validateConfig(hass, { actions: action.sequence });
-    if (!result.actions.valid) problems.push(`Button ${action.label}: ${result.actions.error}`);
-  }
+  problems.push(...missingScripts(hass, d).map((script) => `The script ${script} does not exist anymore.`));
   return problems;
 };
+
+/** Scripts of the buttons that do not exist in Home Assistant (deleted or renamed). */
+export const missingScripts = (hass: HomeAssistant, d: CallDefinition): string[] =>
+  d.actions.filter((a) => a.kind === "script" && a.script && !hass.states[a.script]).map((a) => a.script!);
 
 /** Problems of one step. */
 export const validateStep = async (

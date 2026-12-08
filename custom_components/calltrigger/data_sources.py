@@ -1,14 +1,17 @@
-"""Data collected when a call starts, before the push is sent.
+"""Data collected when a call starts.
 
 Supported source kinds:
-- ``snapshot``: still image of ``entity_id`` (a camera). The image stays in
-  memory and is served to the app by the authenticated image view;
+- ``snapshot``: still image of ``entity_id`` (a camera), taken after the push
+  so that a slow camera never delays the ring; the phones receive it as a
+  call update. The image stays in memory and is served to the app by the
+  authenticated image view;
 - ``template``: Jinja ``template`` rendered with the call variables;
 - ``active_entities``: the ``entity_ids`` currently in ``state`` (e.g. the
   alarm zones that are open).
 
 Every source writes its result in ``call.data[source_id]``; a failing source
-writes ``None`` and does not stop the call.
+writes ``None`` and does not stop the call. A snapshot not taken yet has no
+key at all.
 """
 
 from __future__ import annotations
@@ -68,16 +71,24 @@ def _active_entities(hass: HomeAssistant, source: dict[str, Any]) -> Any:
     return active
 
 
-async def async_collect(
-    hass: HomeAssistant, call: Call, sources: list[dict[str, Any]]
-) -> None:
-    """Fill ``call.data`` with the result of every source."""
-    snapshots = [s for s in sources if s["kind"] == "snapshot"]
-    results = await asyncio.gather(*(_snapshot(hass, call, s) for s in snapshots))
-    call.data.update(zip((s["id"] for s in snapshots), results, strict=True))
+def has_snapshots(sources: list[dict[str, Any]]) -> bool:
+    """Return True if some source is a snapshot."""
+    return any(source["kind"] == "snapshot" for source in sources)
 
+
+def collect_now(hass: HomeAssistant, call: Call, sources: list[dict[str, Any]]) -> None:
+    """Fill ``call.data`` with the sources that need no waiting."""
     for source in sources:
         if source["kind"] == "template":
             call.data[source["id"]] = _template(hass, call, source)
         elif source["kind"] == "active_entities":
             call.data[source["id"]] = _active_entities(hass, source)
+
+
+async def async_collect_snapshots(
+    hass: HomeAssistant, call: Call, sources: list[dict[str, Any]]
+) -> None:
+    """Take the snapshots, in parallel, and add them to ``call.data``."""
+    snapshots = [s for s in sources if s["kind"] == "snapshot"]
+    results = await asyncio.gather(*(_snapshot(hass, call, s) for s in snapshots))
+    call.data.update(zip((s["id"] for s in snapshots), results, strict=True))

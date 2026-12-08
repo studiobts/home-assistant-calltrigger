@@ -5,7 +5,6 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { form, selector } from "../components/form";
 import type {
-  ActionStep,
   Background,
   CallDefinition,
   Device,
@@ -43,7 +42,7 @@ import {
 } from "./model.ts";
 import "./phone-picker";
 import { ZONE_LABELS, phoneStyles, phoneView, shownLayout, type Selection } from "./preview";
-import { backgroundForm, blockForm, setSequence } from "./properties";
+import { backgroundForm, blockForm, setScript } from "./properties";
 
 type Drag = { kind: "new"; type: ElementType | "background" } | { kind: "move"; id: string } | { kind: "row"; id: string };
 
@@ -704,10 +703,15 @@ export class CbDesigner extends LitElement {
       <p class="hint"><b>${blockInfo(element.type).label}</b> · ${ZONE_LABELS[place.zone]} zone, row ${place.index + 1}, column ${place.column + 1}</p>
       ${form(this.hass, f.schema, f.data, f.labels, (v) => this._change(f.apply(v), `block:${element.id}`), f.helpers)}
       ${action?.kind === "script"
-        ? html`<h4>Actions</h4>
-            <p class="hint">They run with the permissions of the Home Assistant user of the phone.</p>
-            ${selector<ActionStep[]>(this.hass, { action: {} }, action.sequence ?? [], (sequence) =>
-              this._change(setSequence(this.definition, element, sequence), `seq:${element.id}`),
+        ? html`<h4>Script</h4>
+            <p class="hint">
+              The Home Assistant script started by the button, with the permissions of the user of the phone. It
+              receives the variables <code>code</code> (typed in the app) and <code>call</code>. Its mode (single,
+              parallel, queued) and traces are the ones of Home Assistant.
+              <a href="/config/script/edit/new" target="_blank" rel="noreferrer">Create a script</a>
+            </p>
+            ${selector<string>(this.hass, { entity: { domain: "script" } }, action.script ?? "", (script) =>
+              this._change(setScript(this.definition, element, script), `script:${element.id}`),
             )}`
         : nothing}
       <h4>Place</h4>
