@@ -18,6 +18,7 @@ import aiohttp
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import instance_id
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.util import dt as dt_util
 
 from .const import PROTOCOL_VERSION, RELAY_URL
 from .models import Device
@@ -38,11 +39,25 @@ class RelayClient:
         # Called when the relay no longer knows a phone (uninstalled app,
         # push token gone): set by the device manager.
         self.on_device_gone: Callable[[Device], None] = lambda device: None
+        # Outcome of the last push of each device, in memory (diagnostics).
+        self.last_push: dict[str, dict[str, Any]] = {}
 
     async def async_push(
         self, device: Device, kind: str, payload: dict[str, Any], high_priority: bool
     ) -> bool:
         """Send one push message. Return True if the relay accepted it."""
+        result = await self._async_send(device, kind, payload, high_priority)
+        self.last_push[device.id] = {
+            "kind": kind,
+            "at": dt_util.utcnow().isoformat(),
+            "result": result,
+        }
+        return result == "ok"
+
+    async def _async_send(
+        self, device: Device, kind: str, payload: dict[str, Any], high_priority: bool
+    ) -> str:
+        """Send one push message: ``ok``, ``http_<status>`` or ``unreachable``."""
         body = {
             "protocol_version": PROTOCOL_VERSION,
             "relay_token": device.relay_token,
@@ -62,7 +77,7 @@ class RelayClient:
                         "Device %s is no longer registered at the relay", device.name
                     )
                     self.on_device_gone(device)
-                    return False
+                    return f"http_{response.status}"
                 if response.status >= 400:
                     _LOGGER.warning(
                         "Relay rejected %s for device %s: HTTP %s",
@@ -70,11 +85,11 @@ class RelayClient:
                         device.name,
                         response.status,
                     )
-                    return False
+                    return f"http_{response.status}"
         except (aiohttp.ClientError, TimeoutError) as err:
             _LOGGER.warning("Cannot reach the push relay: %s", err)
-            return False
-        return True
+            return "unreachable"
+        return "ok"
 
     async def async_release_slot(self, device: Device, home_id: str) -> None:
         """Free the place of a deleted phone in this home at the relay.

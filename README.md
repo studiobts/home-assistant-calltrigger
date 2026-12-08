@@ -54,6 +54,16 @@ Home Assistant triggers + conditions   or   calltrigger.trigger_call
   see `trigger` and those variables too. A button whose script
   no longer exists is flagged in the Calls tab.
 
+## Diagnostics
+
+Settings, Devices & services, CallTrigger, Download diagnostics: the
+configuration, every phone (push ready, Home Assistant token still valid,
+outcome of its last push, calls it can receive), the triggers listened to and
+those that failed, scripts of buttons that no longer exist, whether Home
+Assistant has an external and a local address (needed by the pairing QR) and
+the recent calls. Relay tokens, push keys and token ids are redacted;
+snapshots are never included.
+
 ## Services
 
 ```yaml
@@ -95,6 +105,7 @@ custom_components/calltrigger/
 ├── data_sources.py      # data collected when a call starts
 ├── call_manager.py      # call lifecycle, timeout, escalation, actions
 ├── devices.py           # paired phones, targets, config sync
+├── diagnostics.py       # Download diagnostics (secrets redacted)
 ├── relay.py             # push relay client
 ├── services.py          # trigger_call, cancel_call
 ├── panel.py             # sidebar panel

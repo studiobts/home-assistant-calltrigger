@@ -690,6 +690,7 @@ async def test_device_gone_at_the_relay_stops_pushes(
     device = data.devices.devices[DEVICE_A]
     assert not await data.relay.async_push(device, "config_updated", {}, False)
     assert data.devices.devices[DEVICE_A].relay_token == ""
+    assert data.relay.last_push[DEVICE_A]["result"] == "http_410"
 
 
 async def test_cancel_while_snapshots_are_taken(
