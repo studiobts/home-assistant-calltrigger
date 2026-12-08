@@ -137,6 +137,8 @@ class Call:
     escalated: bool = False
     ended_at: str | None = None
     unsub_timeout: CALLBACK_TYPE | None = None
+    # Timer dropping the snapshots some time after the end of the call.
+    unsub_images: CALLBACK_TYPE | None = None
 
     @property
     def template_variables(self) -> dict[str, Any]:

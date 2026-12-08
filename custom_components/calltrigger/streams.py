@@ -13,10 +13,6 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from homeassistant.components.camera import (
-    CameraEntityFeature,
-    get_camera_from_entity_id,
-)
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
@@ -44,6 +40,13 @@ async def async_prepare(
     hass: HomeAssistant, entity_id: str, idle_timeout: float
 ) -> None:
     """Start the HLS stream of a camera, kept for ``idle_timeout`` seconds unwatched."""
+    # Imported here, as in data_sources: the camera integration (and its
+    # requirements) is only loaded on installations that have cameras.
+    from homeassistant.components.camera import (  # noqa: PLC0415
+        CameraEntityFeature,
+        get_camera_from_entity_id,
+    )
+
     try:
         camera = get_camera_from_entity_id(hass, entity_id)
         if CameraEntityFeature.STREAM not in camera.supported_features:

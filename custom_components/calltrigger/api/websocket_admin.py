@@ -88,12 +88,13 @@ async def ws_definitions_save(
     }
 )
 @websocket_api.require_admin
-@callback
-def ws_definitions_delete(
+@websocket_api.async_response
+async def ws_definitions_delete(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Delete a call definition."""
+    """Delete a call definition; its running calls stop on every phone."""
     if data := _runtime(hass, connection, msg):
+        await data.calls.async_cancel_definition(msg["definition_id"])
         data.store.async_delete_definition(msg["definition_id"])
         connection.send_result(msg["id"])
 

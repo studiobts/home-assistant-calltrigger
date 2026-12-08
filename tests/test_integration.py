@@ -726,3 +726,27 @@ async def test_cancel_while_snapshots_are_taken(
     ]
     call = next(iter(setup_integration.runtime_data.calls.calls.values()))
     assert call.state == "cancelled"
+
+
+async def test_deleting_a_definition_stops_its_calls(
+    hass: HomeAssistant, setup_integration, pushes, hass_ws_client
+) -> None:
+    """A deleted call stops ringing; an ended call keeps no listener."""
+    admin = await hass_ws_client(hass)
+    await _register(admin, DEVICE_A, new_key())
+    await _cmd(admin, type=f"{DOMAIN}/definitions/save", definition=DOORBELL)
+    await hass.services.async_call(
+        DOMAIN, "trigger_call", {"call_id": "front_door"}, blocking=True
+    )
+    pushes.clear()
+
+    await _cmd(admin, type=f"{DOMAIN}/definitions/delete", definition_id="front_door")
+    assert [(p["kind"], p["payload"].get("state")) for p in pushes][:1] == [
+        ("call_cancelled", "cancelled")
+    ]
+    calls = setup_integration.runtime_data.calls
+    call = next(iter(calls.calls.values()))
+    assert call.state == "cancelled"
+
+    calls.async_listen(call.id, lambda updated: None)
+    assert call.id not in calls._listeners
