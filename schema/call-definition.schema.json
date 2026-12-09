@@ -121,7 +121,10 @@
   "$defs": {
     "targets": {
       "type": "object",
-      "description": "Who rings: every paired device (all), or the listed devices and the devices of the listed users. A call must select someone.",
+      "description": "Who rings: every paired device (all), or the listed devices and the devices of the listed users. A call must select someone; all is always explicit.",
+      "required": [
+        "all"
+      ],
       "properties": {
         "all": {
           "type": "boolean"

@@ -68,9 +68,10 @@ const recipients = (d: CallDefinition): Problems => {
   const { ring, targets } = d;
   const escalation = ring.escalation;
   return [
-    ...(targets.all || targets.device_ids.length || targets.user_ids.length
-      ? []
-      : ["Choose who receives the call: every paired device, devices or users."]),
+    ...(targets.all === undefined ? ["Choose the recipients: every paired device or chosen devices and users."] : []),
+    ...(targets.all === false && !targets.device_ids.length && !targets.user_ids.length
+      ? ["Choose the devices or users that receive the call."]
+      : []),
     ...((ring.timeout ?? 0) >= 5 ? [] : ["The ring timeout must be at least 5 seconds."]),
     ...(ring.cooldown === undefined || ring.cooldown < 0 ? ["Set the cooldown (0 for none)."] : []),
     ...(escalation && !escalation.targets.device_ids.length && !escalation.targets.user_ids.length

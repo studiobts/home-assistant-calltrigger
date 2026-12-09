@@ -3878,7 +3878,6 @@ var q = {
 	triggers: [],
 	conditions: [],
 	targets: {
-		all: !0,
 		device_ids: [],
 		user_ids: []
 	},
@@ -4182,7 +4181,7 @@ var Rn = {
 customElements.define("cb-general-section", Bn);
 // src/editor/sections/recipients-section.ts
 var Vn = {
-	all: "Every paired device",
+	recipients: "Recipients",
 	device_ids: "Devices",
 	user_ids: "Users (all their devices)",
 	timeout: "Ring timeout",
@@ -4194,7 +4193,7 @@ var Vn = {
 	escalation_user_ids: "Escalation users",
 	escalation_timeout: "Escalation ring timeout"
 }, Hn = {
-	all: "Phones paired later ring too. Turn it off to choose devices or users.",
+	recipients: "Every paired device includes the phones paired later.",
 	cooldown: "New triggers are ignored for this time after a call starts.",
 	ringtone: "Empty: the phone's default ringtone.",
 	broadcast: Xt,
@@ -4204,7 +4203,7 @@ var Vn = {
 		let t = this.definition.ring;
 		this.patch({
 			targets: {
-				all: e.all ?? !1,
+				all: e.recipients === void 0 ? void 0 : e.recipients === "all",
 				device_ids: e.device_ids ?? [],
 				user_ids: e.user_ids ?? []
 			},
@@ -4241,16 +4240,26 @@ var Vn = {
 			unit_of_measurement: "s"
 		} }), a = [
 			{
-				name: "all",
-				selector: { boolean: {} }
+				name: "recipients",
+				required: !0,
+				selector: { select: {
+					mode: "dropdown",
+					options: [{
+						value: "all",
+						label: "Every paired device"
+					}, {
+						value: "list",
+						label: "Chosen devices and users"
+					}]
+				} }
 			},
-			...e.all ? [] : [{
+			...e.all === !1 ? [{
 				name: "device_ids",
 				selector: r(this.deviceOptions)
 			}, {
 				name: "user_ids",
 				selector: r(this.userOptions)
-			}],
+			}] : [],
 			{
 				name: "timeout",
 				required: !0,
@@ -4289,7 +4298,7 @@ var Vn = {
 				}
 			] : []
 		], o = {
-			all: e.all,
+			recipients: e.all === void 0 ? void 0 : e.all ? "all" : "list",
 			device_ids: e.device_ids,
 			user_ids: e.user_ids,
 			timeout: t.timeout,
@@ -4348,6 +4357,7 @@ var Wn = (e) => e.kind === "snapshot" ? `picture of ${e.entity_id || "a camera"}
 	}
 	_recipients() {
 		let { all: e, device_ids: t, user_ids: n } = this.definition.targets;
+		if (e === void 0) return "not chosen";
 		if (e) return "every paired device";
 		if (!t.length && !n.length) return "nobody";
 		let r = this.devices.filter((e) => t.includes(e.id)).map((e) => e.name), i = this.users.filter((e) => n.includes(e.id)).map((e) => `all devices of ${e.name}`);
@@ -4627,7 +4637,8 @@ var qn = /^[a-z0-9_]+$/, Jn = /^\+?[0-9 ()-]{2,20}$/, Yn = async (e, t) => e.cal
 }, $n = (e) => {
 	let { ring: t, targets: n } = e, r = t.escalation;
 	return [
-		...n.all || n.device_ids.length || n.user_ids.length ? [] : ["Choose who receives the call: every paired device, devices or users."],
+		...n.all === void 0 ? ["Choose the recipients: every paired device or chosen devices and users."] : [],
+		...n.all === !1 && !n.device_ids.length && !n.user_ids.length ? ["Choose the devices or users that receive the call."] : [],
 		...(t.timeout ?? 0) >= 5 ? [] : ["The ring timeout must be at least 5 seconds."],
 		...t.cooldown === void 0 || t.cooldown < 0 ? ["Set the cooldown (0 for none)."] : [],
 		...r && !r.targets.device_ids.length && !r.targets.user_ids.length ? ["Choose the devices or users of the escalation."] : []
