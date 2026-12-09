@@ -29,6 +29,9 @@ class ActionConfig(TypedDict):
     """What a button of the call screen does (its look is in the button element).
 
     ``kind`` is one of:
+    - ``perform``: performs one Home Assistant action, ``perform`` as the
+      "Perform action" of a dashboard button (``perform_action``, ``target``,
+      ``data``); with ``requires_code`` the typed code is sent as ``code``;
     - ``script``: starts ``script``, a Home Assistant script entity: its mode
       (single, parallel, queued...), traces and editor are Home Assistant's;
     - ``acknowledge``: takes the call over and stops ringing elsewhere;
@@ -39,8 +42,10 @@ class ActionConfig(TypedDict):
     id: str
     kind: str
     label: str
+    perform: NotRequired[dict[str, Any]]
     script: NotRequired[str]
-    # The app asks for a code (e.g. alarm PIN), available as {{ code }}.
+    # The app asks for a code (e.g. alarm PIN): the ``code`` field of the
+    # action, or {{ code }} in the script.
     requires_code: NotRequired[bool]
     close_call_after: NotRequired[bool]
     device_ids: NotRequired[list[str]]

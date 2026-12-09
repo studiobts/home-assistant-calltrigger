@@ -50,6 +50,8 @@ async def setup_integration(
     """
     await async_setup_component(hass, "http", {})
     await async_setup_component(hass, "script", {"script": SCRIPTS})
+    # Action of the "light" button of DOORBELL.
+    hass.services.async_register("test", "light_on", lambda call: None)
     entry = MockConfigEntry(domain=DOMAIN, title="CallTrigger")
     entry.add_to_hass(hass)
     await hass.config_entries.async_setup(entry.entry_id)
@@ -154,5 +156,16 @@ DOORBELL = {
             "script": "script.disarm",
         },
         {"id": "call_police", "kind": "tel", "label": "112", "target": "112"},
+        {
+            "id": "light",
+            "kind": "perform",
+            "label": "Light",
+            "requires_code": True,
+            "perform": {
+                "perform_action": "test.light_on",
+                "target": {"entity_id": "light.porch"},
+                "data": {"brightness": 200},
+            },
+        },
     ],
 }

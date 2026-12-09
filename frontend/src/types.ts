@@ -61,16 +61,25 @@ export type DataSource =
   | { id: string; kind: "template"; template: string }
   | { id: string; kind: "active_entities"; entity_ids: string[]; state?: string };
 
-export type ActionKind = "script" | "acknowledge" | "hangup" | "tel" | "url";
+export type ActionKind = "perform" | "script" | "acknowledge" | "hangup" | "tel" | "url";
+
+/** Home Assistant action of a button (the value of the ui_action selector, without `action`). */
+export interface PerformAction {
+  perform_action: string;
+  target?: Record<string, unknown>;
+  data?: Record<string, unknown>;
+}
 
 /** What a button does; created and edited by its button element. */
 export interface Action {
   id: string;
   kind: ActionKind;
   label: string;
+  /** kind "perform": one Home Assistant action, as the "Perform action" of a dashboard button. */
+  perform?: PerformAction;
   /** kind "script": Home Assistant script started by the button (variables: code, call). */
   script?: string;
-  /** The app asks for a code, available to the script as {{ code }}. */
+  /** The app asks for a code: the `code` field of the action, or {{ code }} in the script. */
   requires_code?: boolean;
   /** kind "tel" / "url": phone number or link. */
   target?: string;

@@ -101,6 +101,7 @@ const blockProblem = (e: ScreenElement | Background, d: CallDefinition): string 
     case "button": {
       const action = actionOf(d, e);
       if (!action?.label.trim()) return "enter the label";
+      if (action.kind === "perform" && !action.perform?.perform_action) return "choose the action";
       if (action.kind === "script" && !action.script) return "choose the script";
       if (action.kind === "tel" && !PHONE_PATTERN.test(action.target ?? "")) return "enter a valid phone number";
       if (action.kind === "url" && !/^https?:\/\/\S+$/.test(action.target ?? "")) return "enter an address starting with http:// or https://";
@@ -133,6 +134,11 @@ const design = async (hass: HomeAssistant, d: CallDefinition): Promise<Problems>
   // Variables passed by trigger_call are unknown here: only real errors count.
   errors.forEach((error, i) => error && problems.push(`Template "${templates[i].kind === "template" ? templates[i].template : ""}": ${error}`));
   problems.push(...missingScripts(hass, d).map((script) => `The script ${script} does not exist anymore.`));
+  for (const a of d.actions) {
+    const name = a.kind === "perform" ? a.perform?.perform_action : undefined;
+    const [domain, service] = name?.split(".") ?? [];
+    if (name && !hass.services[domain]?.[service]) problems.push(`The action ${name} of the button ${a.label} does not exist in Home Assistant.`);
+  }
   return problems;
 };
 

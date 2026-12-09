@@ -283,7 +283,9 @@ class CallManager:
             raise CallError("Action not allowed on this device")
 
         kind = action["kind"]
-        if kind == "script":
+        if kind == "perform":
+            await self._perform(action, device, code)
+        elif kind == "script":
             await self._run_script(call, action, device, code)
         elif kind == "acknowledge":
             if call.state == CallState.RINGING:
@@ -294,6 +296,27 @@ class CallManager:
         self._fire(EVENT_ACTION_EXECUTED, call, device, extra={"action_id": action_id})
         if kind == "hangup" or action.get("close_call_after", False):
             await self.async_hangup(call, device)
+
+    async def _perform(
+        self, action: ActionConfig, device: Device, code: str | None
+    ) -> None:
+        """Perform the Home Assistant action of a button, as a dashboard does."""
+        perform = action.get("perform", {})
+        domain, service = perform.get("perform_action", ".").split(".", 1)
+        if not self._hass.services.has_service(domain, service):
+            raise CallError("The Home Assistant action of this button does not exist")
+        data = dict(perform.get("data") or {})
+        if action.get("requires_code"):
+            data["code"] = code
+        # Performed as the user owning the device, as the scripts below.
+        await self._hass.services.async_call(
+            domain,
+            service,
+            data,
+            blocking=True,
+            context=Context(user_id=device.user_id),
+            target=perform.get("target") or None,
+        )
 
     async def _run_script(
         self, call: Call, action: ActionConfig, device: Device, code: str | None

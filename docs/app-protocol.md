@@ -83,8 +83,8 @@ a row has `valign` and 1-4 `columns`, each `null` (empty space) or an element
 with an optional `span` (1-3). Element fields and styles:
 `schema/call-definition.schema.json`. A button element carries its look
 (`icon`, `color`, `text_color`) and the id of its action (`action_id`). Actions expose `requires_code`
-when the app must ask for a code (e.g. alarm PIN). Action kinds: `script`,
-`acknowledge`, `hangup` (run by Home Assistant through `run_action`), `tel`
+when the app must ask for a code (e.g. alarm PIN). Action kinds: `perform`,
+`script`, `acknowledge`, `hangup` (run by Home Assistant through `run_action`), `tel`
 and `url` (handled by the app).
 
 ## Push messages

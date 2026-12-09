@@ -11,6 +11,7 @@ from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_capture_events,
     async_fire_time_changed,
+    async_mock_service,
 )
 
 from custom_components.calltrigger.const import (
@@ -750,3 +751,68 @@ async def test_deleting_a_definition_stops_its_calls(
 
     calls.async_listen(call.id, lambda updated: None)
     assert call.id not in calls._listeners
+
+
+async def test_perform_action(
+    hass: HomeAssistant, setup_integration, pushes, hass_ws_client, hass_admin_user
+) -> None:
+    """A button of kind perform runs its Home Assistant action, with the code."""
+    calls = async_mock_service(hass, "test", "light_on")
+    admin = await hass_ws_client(hass)
+    await _register(admin, DEVICE_A, new_key())
+    response = await _cmd(admin, type=f"{DOMAIN}/definitions/save", definition=DOORBELL)
+    assert response["success"]
+
+    # The app never receives the action itself.
+    response = await _cmd(admin, type=f"{DOMAIN}/get_config", device_id=DEVICE_A)
+    light = response["result"]["definitions"][0]["actions"][3]
+    assert light["kind"] == "perform"
+    assert "perform" not in light
+
+    await hass.services.async_call(
+        DOMAIN, "trigger_call", {"call_id": "front_door"}, blocking=True
+    )
+    call_id = next(p for p in pushes if p["kind"] == "incoming_call")["payload"][
+        "call_id"
+    ]
+    response = await _cmd(
+        admin,
+        type=f"{DOMAIN}/run_action",
+        device_id=DEVICE_A,
+        call_id=call_id,
+        action_id="light",
+        code="4321",
+    )
+    assert response["success"]
+    assert len(calls) == 1
+    assert calls[0].data == {
+        "entity_id": "light.porch",
+        "brightness": 200,
+        "code": "4321",
+    }
+    assert calls[0].context.user_id == hass_admin_user.id
+
+    # An action that no longer exists fails as a call error.
+    hass.services.async_remove("test", "light_on")
+    response = await _cmd(
+        admin,
+        type=f"{DOMAIN}/run_action",
+        device_id=DEVICE_A,
+        call_id=call_id,
+        action_id="light",
+        code="4321",
+    )
+    assert response["error"]["code"] == "call_error"
+
+
+async def test_unknown_perform_action_refused(
+    hass: HomeAssistant, setup_integration, hass_ws_client
+) -> None:
+    """A definition whose button action does not exist is not saved."""
+    admin = await hass_ws_client(hass)
+    definition = copy.deepcopy(DOORBELL)
+    definition["actions"][3]["perform"]["perform_action"] = "test.missing"
+    response = await _cmd(
+        admin, type=f"{DOMAIN}/definitions/save", definition=definition
+    )
+    assert response["error"]["code"] == "invalid_definition"

@@ -78,7 +78,7 @@ export const newBlock = (type: ElementType): NewBlock => {
     return { element: { ...element, source: source.id }, sources: [source], actions: [] };
   }
   if (type === "button") {
-    const action: Action = { id: newId("action_"), kind: "script", label: "Button" };
+    const action: Action = { id: newId("action_"), kind: "perform", label: "Button" };
     return { element: { ...element, action_id: action.id }, sources: [], actions: [action] };
   }
   return { element, sources: [], actions: [] };
