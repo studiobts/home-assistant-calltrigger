@@ -155,12 +155,13 @@ const LABELS: Record<string, string> = {
 
 const HELPERS: Record<string, string> = {
   template: "Home Assistant template, rendered when the call starts with the variables of calltrigger.trigger_call.",
-  requires_code: "The code typed on the phone is available to the actions as {{ code }}.",
+  requires_code: "The code typed on the phone is sent as the code field of the action (e.g. alarm disarm), or is available to the script as {{ code }}.",
   state: "Shows only the entities in this state when the call starts, e.g. on or open.",
 };
 
 export const ACTION_KINDS: readonly (readonly [Action["kind"], string])[] = [
-  ["script", "Run Home Assistant actions"],
+  ["perform", "Perform a Home Assistant action"],
+  ["script", "Start a Home Assistant script"],
   ["acknowledge", "Take over (stop ringing elsewhere)"],
   ["hangup", "Hang up"],
   ["tel", "Call a phone number"],
@@ -286,7 +287,7 @@ export const blockForm = (d: CallDefinition, e: ScreenElement, put: PutElement):
           { name: "text_color", selector: { color_rgb: {} } },
           { name: "kind", selector: select(ACTION_KINDS) },
           ...(appSide ? [{ name: "target", selector: { text: { type: action.kind === "tel" ? "tel" : "url" } } }] : []),
-          ...(action.kind === "script" ? [{ name: "requires_code", selector: { boolean: {} } }] : []),
+          ...(action.kind === "perform" || action.kind === "script" ? [{ name: "requires_code", selector: { boolean: {} } }] : []),
           { name: "close_call_after", selector: { boolean: {} } },
           { name: "require_confirm", selector: { boolean: {} } },
           { name: "require_biometric", selector: { boolean: {} } },
@@ -310,8 +311,9 @@ export const blockForm = (d: CallDefinition, e: ScreenElement, put: PutElement):
             kind,
             label: v.label ?? "",
             target: kind === "tel" || kind === "url" ? (v.target ?? "") : undefined,
+            perform: kind === "perform" ? action.perform : undefined,
             script: kind === "script" ? action.script : undefined,
-            requires_code: kind === "script" ? !!v.requires_code : undefined,
+            requires_code: kind === "perform" || kind === "script" ? !!v.requires_code : undefined,
             close_call_after: !!v.close_call_after,
             require_confirm: !!v.require_confirm,
             require_biometric: !!v.require_biometric,
@@ -322,6 +324,19 @@ export const blockForm = (d: CallDefinition, e: ScreenElement, put: PutElement):
       };
     }
   }
+};
+
+/** The Home Assistant action of a button, from the value of the ui_action selector. */
+export const setPerform = (d: CallDefinition, e: ScreenElement, value: Record<string, unknown> | undefined): CallDefinition => {
+  const name = typeof value?.perform_action === "string" ? value.perform_action : "";
+  const perform = name
+    ? {
+        perform_action: name,
+        ...(value?.target && Object.keys(value.target).length ? { target: value.target as Record<string, unknown> } : {}),
+        ...(value?.data && Object.keys(value.data).length ? { data: value.data as Record<string, unknown> } : {}),
+      }
+    : undefined;
+  return putAction(d, { ...actionOf(d, e)!, perform });
 };
 
 /** The Home Assistant script started by a button. */

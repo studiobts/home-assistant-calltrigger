@@ -77,8 +77,15 @@ def _data_source(value: Any) -> dict[str, Any]:
 ACTION_SCHEMA = vol.Schema(
     {
         vol.Required("id"): _ID,
-        vol.Required("kind"): vol.In(["script", "acknowledge", "hangup", "tel", "url"]),
+        vol.Required("kind"): vol.In(
+            ["perform", "script", "acknowledge", "hangup", "tel", "url"]
+        ),
         vol.Required("label"): vol.All(str, vol.Length(max=100)),
+        vol.Optional("perform"): {
+            vol.Required("perform_action"): cv.service,
+            vol.Optional("target"): dict,
+            vol.Optional("data"): dict,
+        },
         vol.Optional("script"): cv.entity_id,
         vol.Optional("target"): vol.Any(None, vol.All(str, vol.Length(max=2048))),
         vol.Optional("visible_in"): [vol.In(["ringing", "active"])],
@@ -134,13 +141,18 @@ async def async_validate_definition(
     except (vol.Invalid, HomeAssistantError) as err:
         raise InvalidDefinition(f"Conditions: {err}") from err
     for action in definition.get("actions", []):
-        if action["kind"] != "script":
-            continue
-        script = action.get("script", "")
-        if not script.startswith("script.") or hass.states.get(script) is None:
-            raise InvalidDefinition(
-                f"Action {action['label']}: choose an existing script"
-            )
+        if action["kind"] == "perform":
+            name = action.get("perform", {}).get("perform_action", "")
+            if not hass.services.has_service(*name.split(".", 1)):
+                raise InvalidDefinition(
+                    f"Action {action['label']}: choose an existing action"
+                )
+        elif action["kind"] == "script":
+            script = action.get("script", "")
+            if not script.startswith("script.") or hass.states.get(script) is None:
+                raise InvalidDefinition(
+                    f"Action {action['label']}: choose an existing script"
+                )
     return definition
 
 

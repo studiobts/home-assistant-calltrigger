@@ -117,6 +117,9 @@ Home Assistant triggers + conditions   or   calltrigger.trigger_call
   Home Assistant user the phone was paired for.
 - Triggers and conditions use the Home Assistant automation formats and
   editors, and run through the Home Assistant helpers. A button of kind
+  action performs one Home Assistant action, chosen as for a dashboard
+  button ("Perform action"), with the code typed in the app as its `code`
+  field when asked (e.g. to disarm an alarm). A button of kind
   script starts a Home Assistant script you choose (`script.turn_on`, without
   waiting): its mode, traces and editor are Home Assistant's. The script
   receives the variables `code` (typed in the app), `call` (the call and its

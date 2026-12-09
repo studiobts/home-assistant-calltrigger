@@ -217,6 +217,7 @@
         },
         "kind": {
           "enum": [
+            "perform",
             "script",
             "acknowledge",
             "hangup",
@@ -261,6 +262,24 @@
             "type": "string"
           }
         },
+        "perform": {
+          "type": "object",
+          "description": "kind=perform: one Home Assistant action, as the 'Perform action' of a dashboard button. With requires_code, the typed code is sent as the code field.",
+          "required": [
+            "perform_action"
+          ],
+          "properties": {
+            "perform_action": {
+              "type": "string"
+            },
+            "target": {
+              "type": "object"
+            },
+            "data": {
+              "type": "object"
+            }
+          }
+        },
         "script": {
           "type": "string",
           "description": "kind=script: entity id of the Home Assistant script started by the button (script.turn_on, without waiting). Variables: code, call, trigger, trigger_call variables."
@@ -268,7 +287,7 @@
         "requires_code": {
           "type": "boolean",
           "default": false,
-          "description": "The app asks for a code, available to the script as {{ code }}."
+          "description": "The app asks for a code: sent as the code field of the action (kind=perform), or available to the script as {{ code }}."
         }
       }
     },

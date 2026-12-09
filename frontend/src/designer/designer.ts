@@ -42,7 +42,7 @@ import {
 } from "./model.ts";
 import "./phone-picker";
 import { ZONE_LABELS, phoneStyles, phoneView, shownLayout, type Selection } from "./preview";
-import { backgroundForm, blockForm, setScript } from "./properties";
+import { backgroundForm, blockForm, setPerform, setScript } from "./properties";
 
 type Drag = { kind: "new"; type: ElementType | "background" } | { kind: "move"; id: string } | { kind: "row"; id: string };
 
@@ -702,6 +702,19 @@ export class CbDesigner extends LitElement {
     return html`
       <p class="hint"><b>${blockInfo(element.type).label}</b> · ${ZONE_LABELS[place.zone]} zone, row ${place.index + 1}, column ${place.column + 1}</p>
       ${form(this.hass, f.schema, f.data, f.labels, (v) => this._change(f.apply(v), `block:${element.id}`), f.helpers)}
+      ${action?.kind === "perform"
+        ? html`<h4>Action</h4>
+            <p class="hint">
+              The Home Assistant action performed by the button, with the permissions of the user of the phone, as
+              the "Perform action" of a dashboard button. For more steps, delays or conditions, use a script.
+            </p>
+            ${selector<Record<string, unknown> | undefined>(
+              this.hass,
+              { ui_action: { actions: ["perform-action"] } },
+              { action: "perform-action", ...(action.perform ?? { perform_action: "" }) },
+              (value) => this._change(setPerform(this.definition, element, value), `perform:${element.id}`),
+            )}`
+        : nothing}
       ${action?.kind === "script"
         ? html`<h4>Script</h4>
             <p class="hint">
