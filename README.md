@@ -27,7 +27,7 @@ Requires Home Assistant 2026.3 or later.
 
 There is a single config entry and it has no options: everything is
 configured from the panel. Step-by-step instructions are in the guide on
-[calltrigger.app](https://calltrigger.app).
+[calltrigger.app](https://www.calltrigger.app).
 
 ## Panel
 
