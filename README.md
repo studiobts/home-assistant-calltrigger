@@ -1,9 +1,9 @@
 # CallTrigger for Home Assistant
 
 <p align="center">
-  <img src="docs/images/call.png" alt="Incoming call on the phone" height="420">
+  <img src="docs/images/call.png" alt="Incoming call on the phone" height="355">
   &nbsp;&nbsp;
-  <img src="docs/images/designer.png" alt="Call screen designer in the panel" height="420">
+  <img src="docs/images/designer.png" alt="Call screen designer in the panel" height="355">
 </p>
 
 Turns Home Assistant events into **phone calls** on the CallTrigger mobile app:
@@ -14,7 +14,7 @@ The integration is hardware agnostic: it uses the entities, cameras and
 services already available in Home Assistant.
 
 The official guide, the app and all other information are on
-**[calltrigger.app](https://calltrigger.app)**.
+**[calltrigger.app](https://www.calltrigger.app)**.
 
 ## Installation
 
