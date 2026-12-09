@@ -174,7 +174,7 @@ export const blankDefinition = (id: string): CallDefinition => ({
   priority: "normal",
   triggers: [],
   conditions: [],
-  targets: { all: true, device_ids: [], user_ids: [] },
+  targets: { device_ids: [], user_ids: [] },
   ring: { timeout: 30, cooldown: 10, broadcast: false, escalation: null },
   options: { automation_only: false },
   ...custom(),

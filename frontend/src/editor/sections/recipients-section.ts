@@ -6,7 +6,7 @@ import { BROADCAST_PRO_NOTE, ESCALATION_PRO_NOTE } from "../../plans";
 import { SectionBase } from "../section-base";
 
 const LABELS = {
-  all: "Every paired device",
+  recipients: "Recipients",
   device_ids: "Devices",
   user_ids: "Users (all their devices)",
   timeout: "Ring timeout",
@@ -20,7 +20,7 @@ const LABELS = {
 };
 
 const HELPERS = {
-  all: "Phones paired later ring too. Turn it off to choose devices or users.",
+  recipients: "Every paired device includes the phones paired later.",
   cooldown: "New triggers are ignored for this time after a call starts.",
   ringtone: "Empty: the phone's default ringtone.",
   broadcast: BROADCAST_PRO_NOTE,
@@ -31,7 +31,11 @@ export class CbRecipientsSection extends SectionBase {
   private _onChange(v: FormData): void {
     const ring = this.definition.ring;
     this.patch({
-      targets: { all: v.all ?? false, device_ids: v.device_ids ?? [], user_ids: v.user_ids ?? [] },
+      targets: {
+        all: v.recipients === undefined ? undefined : v.recipients === "all",
+        device_ids: v.device_ids ?? [],
+        user_ids: v.user_ids ?? [],
+      },
       ring: {
         ...ring,
         timeout: v.timeout,
@@ -58,8 +62,20 @@ export class CbRecipientsSection extends SectionBase {
       number: { min, max, step: 1, mode: "box", unit_of_measurement: "s" },
     });
     const schema = [
-      { name: "all", selector: { boolean: {} } },
-      ...(targets.all
+      {
+        name: "recipients",
+        required: true,
+        selector: {
+          select: {
+            mode: "dropdown",
+            options: [
+              { value: "all", label: "Every paired device" },
+              { value: "list", label: "Chosen devices and users" },
+            ],
+          },
+        },
+      },
+      ...(targets.all !== false
         ? []
         : [
             { name: "device_ids", selector: select(this.deviceOptions) },
@@ -79,7 +95,7 @@ export class CbRecipientsSection extends SectionBase {
         : []),
     ];
     const data = {
-      all: targets.all,
+      recipients: targets.all === undefined ? undefined : targets.all ? "all" : "list",
       device_ids: targets.device_ids,
       user_ids: targets.user_ids,
       timeout: ring.timeout,

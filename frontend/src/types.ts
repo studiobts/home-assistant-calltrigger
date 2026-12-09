@@ -41,9 +41,12 @@ export type Priority = "critical" | "high" | "normal";
 export type Trigger = Record<string, unknown>;
 export type Condition = Record<string, unknown>;
 
-/** Every paired device (`all`), or the listed devices and the devices of the listed users. */
+/**
+ * Every paired device (`all`), or the listed devices and the devices of the
+ * listed users. `all` is undefined until the admin chooses (new calls).
+ */
 export interface Targets {
-  all: boolean;
+  all?: boolean;
   device_ids: string[];
   user_ids: string[];
 }

@@ -31,7 +31,8 @@ _SECONDS = vol.All(vol.Coerce(int), vol.Range(min=5, max=600))
 
 TARGETS_SCHEMA = vol.Schema(
     {
-        vol.Optional("all", default=False): bool,
+        # Explicit choice: every paired device, or the listed ones.
+        vol.Required("all"): bool,
         vol.Optional("device_ids", default=list): _IDS,
         vol.Optional("user_ids", default=list): _IDS,
     }

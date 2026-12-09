@@ -66,6 +66,7 @@ export class CbSummarySection extends SectionBase {
 
   private _recipients(): string {
     const { all, device_ids, user_ids } = this.definition.targets;
+    if (all === undefined) return "not chosen";
     if (all) return "every paired device";
     if (!device_ids.length && !user_ids.length) return "nobody";
     const devices = this.devices.filter((d) => device_ids.includes(d.id)).map((d) => d.name);

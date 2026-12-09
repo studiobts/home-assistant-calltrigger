@@ -208,9 +208,9 @@ async def test_timeout_escalation_and_revoke(
     await _register(await paired_client(), DEVICE_B, new_key())
 
     definition = copy.deepcopy(DOORBELL)
-    definition["targets"] = {"device_ids": [DEVICE_A], "user_ids": []}
+    definition["targets"] = {"all": False, "device_ids": [DEVICE_A], "user_ids": []}
     definition["ring"]["escalation"] = {
-        "targets": {"device_ids": [DEVICE_B], "user_ids": []},
+        "targets": {"all": False, "device_ids": [DEVICE_B], "user_ids": []},
         "timeout": 10,
     }
     await _cmd(admin, type=f"{DOMAIN}/definitions/save", definition=definition)
@@ -259,7 +259,7 @@ async def test_snapshot_view_access(
     admin = await hass_ws_client(hass)
     await _register(admin, DEVICE_A, new_key())
     definition = copy.deepcopy(DOORBELL)
-    definition["targets"] = {"device_ids": [DEVICE_A], "user_ids": []}
+    definition["targets"] = {"all": False, "device_ids": [DEVICE_A], "user_ids": []}
     definition["data_sources"].append(
         {"id": "snap", "kind": "snapshot", "entity_id": camera_id}
     )
@@ -532,6 +532,12 @@ async def test_targets_select_devices(
     admin = await hass_ws_client(hass)
     definition = copy.deepcopy(DOORBELL)
     definition["targets"] = {"all": False, "device_ids": [], "user_ids": []}
+    response = await _cmd(
+        admin, type=f"{DOMAIN}/definitions/save", definition=definition
+    )
+    assert response["error"]["code"] == "invalid_definition"
+    # The choice between every device and a list is explicit.
+    definition["targets"] = {"device_ids": [DEVICE_A], "user_ids": []}
     response = await _cmd(
         admin, type=f"{DOMAIN}/definitions/save", definition=definition
     )

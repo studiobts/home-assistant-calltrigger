@@ -53,7 +53,8 @@ one opens:
 2. **Call**: name, id, priority;
 3. **Activation**: triggers and conditions with the native automation
    editors, or "only from automations";
-4. **Recipients & ring**: devices / users, timeout, cooldown, broadcast,
+4. **Recipients & ring**: every paired device or chosen devices / users
+   (no default: the choice is explicit), timeout, cooldown, broadcast,
    escalation;
 5. **Design**: the call screens in a visual designer (below);
 6. **Summary**: the data of the call, the problems still to fix and a preview
