@@ -2,7 +2,7 @@
 // (screens, buttons, priority). The type itself is not saved.
 
 import { newBackground, newBlock } from "./designer/blocks.ts";
-import { emptyLayout, newRow } from "./designer/model.ts";
+import { emptyLayout, newRow, singlePage } from "./designer/model.ts";
 import type { Action, Background, CallDefinition, DataSource, Layout, Priority, ScreenElement, Zone } from "./types";
 
 export type CallType =
@@ -93,8 +93,8 @@ const camera = (message: string, opens: string | null): Starter => {
       : [];
   return {
     screens: {
-      ringing: { portrait: d.layout({ top: [[text(d, message, "m")]], bottom: open() }, d.background("stream")), landscape: null },
-      active: { portrait: d.layout({ middle: [[d.block("stream")]], bottom: open() }), landscape: null },
+      ringing: singlePage(d.layout({ top: [[text(d, message, "m")]], bottom: open() }, d.background("stream"))),
+      active: singlePage(d.layout({ middle: [[d.block("stream")]], bottom: open() })),
     },
     data_sources: d.sources,
     actions: d.actions,
@@ -109,21 +109,15 @@ const alarm = (message: string, withCamera: boolean, code: boolean): Starter => 
     : [];
   return {
     screens: {
-      ringing: {
-        portrait: d.layout(
+      ringing: singlePage(d.layout(
           { top: [[text(d, message, "xl", "#ff8a80", 700)]], bottom: takeOver() },
           withCamera ? d.background("stream") : null,
-        ),
-        landscape: null,
-      },
-      active: {
-        portrait: d.layout({
+        )),
+      active: singlePage(d.layout({
           top: [[text(d, message, "l", "#ff8a80", 700)]],
           middle: withCamera ? [[d.block("stream")]] : [[d.block("entity")]],
           bottom: [...takeOver(), ...disarm],
-        }),
-        landscape: null,
-      },
+        })),
     },
     data_sources: d.sources,
     actions: d.actions,
@@ -134,8 +128,8 @@ const custom = (): Starter => {
   const d = new Design();
   return {
     screens: {
-      ringing: { portrait: d.layout({ top: [[text(d, "Text", "l")]] }), landscape: null },
-      active: { portrait: d.layout({ top: [[text(d, "Text", "l")]] }), landscape: null },
+      ringing: singlePage(d.layout({ top: [[text(d, "Text", "l")]] })),
+      active: singlePage(d.layout({ top: [[text(d, "Text", "l")]] })),
     },
     data_sources: d.sources,
     actions: d.actions,
@@ -149,8 +143,8 @@ const STARTERS: Record<CallType, () => Starter> = {
     const d = new Design();
     return {
       screens: {
-        ringing: { portrait: d.layout({ top: [[text(d, "A delivery has arrived", "m")]] }, d.background("snapshot")), landscape: null },
-        active: { portrait: d.layout({ middle: [[d.block("snapshot")]] }), landscape: null },
+        ringing: singlePage(d.layout({ top: [[text(d, "A delivery has arrived", "m")]] }, d.background("snapshot"))),
+        active: singlePage(d.layout({ middle: [[d.block("snapshot")]] })),
       },
       data_sources: d.sources,
       actions: d.actions,

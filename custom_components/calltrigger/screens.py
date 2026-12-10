@@ -1,6 +1,8 @@
 """Screens of a call definition: layouts made of zones, rows and columns.
 
-A definition has two screens (``ringing``, ``active``), each with a portrait
+A definition has two screens (``ringing``, ``active``). A screen has one or
+more pages, in left-to-right order, and the id of its ``main`` page, the one
+the call opens on; the phone swipes between the pages. A page has a portrait
 layout and an optional landscape one (``None``: the app arranges the portrait
 layout itself). A layout has an optional background and three zones (``top``,
 ``middle``, ``bottom``) holding rows; a row has 1 to 4 columns, each empty
@@ -134,23 +136,44 @@ LAYOUT = vol.Schema(
         },
     }
 )
-SCREENS_SCHEMA = vol.Schema(
+PAGE = vol.Schema(
     {
-        vol.Required(screen): {
-            vol.Required("portrait"): LAYOUT,
-            vol.Optional("landscape", default=None): vol.Any(None, LAYOUT),
-        }
-        for screen in SCREENS
+        vol.Required("id"): _ID,
+        vol.Required("portrait"): LAYOUT,
+        vol.Optional("landscape", default=None): vol.Any(None, LAYOUT),
     }
 )
 
 
+def _main_page(screen: dict[str, Any]) -> dict[str, Any]:
+    """Page ids are unique and ``main`` is one of them."""
+    ids = [page["id"] for page in screen["pages"]]
+    if len(set(ids)) != len(ids):
+        raise vol.Invalid("duplicate page id", path=["pages"])
+    if screen["main"] not in ids:
+        raise vol.Invalid("unknown main page", path=["main"])
+    return screen
+
+
+SCREEN = vol.All(
+    vol.Schema(
+        {
+            vol.Required("main"): _ID,
+            vol.Required("pages"): vol.All([PAGE], vol.Length(min=1)),
+        }
+    ),
+    _main_page,
+)
+SCREENS_SCHEMA = vol.Schema({vol.Required(screen): SCREEN for screen in SCREENS})
+
+
 def layouts(screens: dict[str, Any]) -> Iterator[dict[str, Any]]:
-    """Every layout of the screens: portrait and custom landscape of each screen."""
+    """Every layout of the screens: portrait and custom landscape of each page."""
     for screen in screens.values():
-        for orientation in ORIENTATIONS:
-            if layout := screen.get(orientation):
-                yield layout
+        for page in screen["pages"]:
+            for orientation in ORIENTATIONS:
+                if layout := page.get(orientation):
+                    yield layout
 
 
 def iter_elements(screens: dict[str, Any]) -> Iterator[dict[str, Any]]:

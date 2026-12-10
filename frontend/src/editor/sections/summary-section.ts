@@ -1,9 +1,8 @@
 // Last step: what the call does, and its screens as the phone shows them.
 
 import { css, html, nothing, type PropertyValues } from "lit";
-import { layoutsOf } from "../../designer/blocks.ts";
 import type { PhoneModel } from "../../designer/devices/devices.ts";
-import { elementsOf } from "../../designer/model.ts";
+import { elementsOf, mainPage } from "../../designer/model.ts";
 import "../../designer/phone-picker";
 import { phoneStyles, phoneView } from "../../designer/preview";
 import { ACTION_KINDS } from "../../designer/properties";
@@ -78,10 +77,10 @@ export class CbSummarySection extends SectionBase {
     const d = this.definition;
     return (["ringing", "active"] as const)
       .map((screen) => {
-        const layouts = layoutsOf(d.screens[screen]);
-        const blocks = layouts[0] ? elementsOf(layouts[0]).length : 0;
-        const background = d.screens[screen].portrait.background?.type;
-        return `${screen === "ringing" ? "Ringing" : "Active call"}: ${blocks} block(s)${background ? `, ${background} background` : ""}, landscape ${d.screens[screen].landscape ? "custom" : "automatic"}`;
+        const page = mainPage(d.screens[screen]);
+        const blocks = elementsOf(page.portrait).length;
+        const background = page.portrait.background?.type;
+        return `${screen === "ringing" ? "Ringing" : "Active call"}: ${blocks} block(s)${background ? `, ${background} background` : ""}, landscape ${page.landscape ? "custom" : "automatic"}`;
       })
       .join(" · ");
   }
@@ -147,7 +146,7 @@ export class CbSummarySection extends SectionBase {
             <cb-phone-picker .hass=${this.hass} .devices=${this.devices} .value=${this.phone}></cb-phone-picker>
           </div>
           ${this._orientation === "landscape"
-            ? html`<p class="hint">${d.screens[this._screen].landscape ? "Custom landscape layout." : "Landscape generated from the portrait layout."}</p>`
+            ? html`<p class="hint">${mainPage(d.screens[this._screen]).landscape ? "Custom landscape layout." : "Landscape generated from the portrait layout."}</p>`
             : nothing}
           <div class="fit">
             ${this.model && this._room.width

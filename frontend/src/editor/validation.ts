@@ -116,8 +116,11 @@ const blockProblem = (e: ScreenElement | Background, d: CallDefinition): string 
 const design = async (hass: HomeAssistant, d: CallDefinition): Promise<Problems> => {
   const problems: Problems = [];
   for (const [screen, screenLabel] of [["ringing", "Ringing"], ["active", "Active call"]] as const) {
+    const { pages } = d.screens[screen];
     for (const layout of layoutsOf(d.screens[screen])) {
-      const where = `${screenLabel}${layout === d.screens[screen].landscape ? " (landscape)" : ""}`;
+      const index = pages.findIndex((p) => p.portrait === layout || p.landscape === layout);
+      const page = pages.length > 1 ? `, page ${index + 1}` : "";
+      const where = `${screenLabel}${page}${layout === pages[index].landscape ? " (landscape)" : ""}`;
       const background = layout.background ? blockProblem(layout.background, d) : null;
       if (background) problems.push(`${where}, background: ${background}.`);
       for (const zone of ZONES) {

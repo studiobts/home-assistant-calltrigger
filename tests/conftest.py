@@ -105,6 +105,14 @@ def new_key() -> str:
     return base64.b64encode(os.urandom(32)).decode()
 
 
+def one_page(portrait: dict, landscape: dict | None = None) -> dict:
+    """A screen with one page, its main one."""
+    page = {"id": "main", "portrait": portrait} | (
+        {"landscape": landscape} if landscape else {}
+    )
+    return {"main": "main", "pages": [page]}
+
+
 DOORBELL = {
     "id": "front_door",
     "name": "Front door",
@@ -120,13 +128,11 @@ DOORBELL = {
         {"id": "title", "kind": "template", "template": "Ring {{ who | default('') }}"}
     ],
     "screens": {
-        "ringing": {
-            "portrait": {
-                "zones": {"top": [{"columns": [{"type": "text", "source": "title"}]}]}
-            }
-        },
-        "active": {
-            "portrait": {
+        "ringing": one_page(
+            {"zones": {"top": [{"columns": [{"type": "text", "source": "title"}]}]}}
+        ),
+        "active": one_page(
+            {
                 "zones": {
                     "bottom": [
                         {
@@ -138,7 +144,7 @@ DOORBELL = {
                     ]
                 }
             }
-        },
+        ),
     },
     "actions": [
         {

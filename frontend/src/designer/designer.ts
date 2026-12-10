@@ -28,6 +28,7 @@ import {
   fillColumn,
   findBlock,
   findRow,
+  mainPage,
   moveRow,
   newId,
   placeInNewColumn,
@@ -38,6 +39,7 @@ import {
   shiftRow,
   updateBlock,
   updateRow,
+  withMainPage,
   withNewIds,
 } from "./model.ts";
 import "./phone-picker";
@@ -167,8 +169,9 @@ export class CbDesigner extends LitElement {
 
   private _putLayout(d: CallDefinition, layout: Layout): CallDefinition {
     const screen = d.screens[this._screen];
-    const key = this._orientation === "landscape" && screen.landscape ? "landscape" : "portrait";
-    return { ...d, screens: { ...d.screens, [this._screen]: { ...screen, [key]: layout } } };
+    const page = mainPage(screen);
+    const key = this._orientation === "landscape" && page.landscape ? "landscape" : "portrait";
+    return { ...d, screens: { ...d.screens, [this._screen]: withMainPage(screen, { ...page, [key]: layout }) } };
   }
 
   private _layoutOf(d: CallDefinition): Layout {
@@ -354,7 +357,8 @@ export class CbDesigner extends LitElement {
 
   private _landscape(custom: boolean): void {
     const screen = this.definition.screens[this._screen];
-    const next = custom ? customLandscape(screen) : { ...screen, landscape: null };
+    const page = mainPage(screen);
+    const next = withMainPage(screen, custom ? customLandscape(page) : { ...page, landscape: null });
     this._change(
       { ...this.definition, screens: { ...this.definition.screens, [this._screen]: next } },
       "landscape",

@@ -10,6 +10,7 @@ import type {
   DataSource,
   ElementType,
   Layout,
+  Screen,
   ScreenElement,
   ScreenLayouts,
   ScreenName,
@@ -98,7 +99,10 @@ export const sourceOf = (d: CallDefinition, element: { source?: string }): DataS
 export const actionOf = (d: CallDefinition, element: ScreenElement): Action | undefined =>
   d.actions.find((a) => a.id === element.action_id);
 
-export const layoutsOf = (screen: ScreenLayouts): Layout[] => [screen.portrait, ...(screen.landscape ? [screen.landscape] : [])];
+export const pageLayoutsOf = (page: ScreenLayouts): Layout[] => [page.portrait, ...(page.landscape ? [page.landscape] : [])];
+
+/** Every layout of a screen: portrait and custom landscape of each page. */
+export const layoutsOf = (screen: Screen): Layout[] => screen.pages.flatMap(pageLayoutsOf);
 
 const SCREENS: readonly ScreenName[] = ["ringing", "active"];
 

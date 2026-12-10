@@ -75,7 +75,9 @@ even after a new pairing, until an admin deletes it from the panel.
 
 Definitions are reduced to what the app renders: triggers, conditions,
 targets and the scripts of the actions are never sent. Screens (since 0.6.0) are
-`screens.{ringing,active}` with a `portrait` layout and a `landscape` one
+`screens.{ringing,active}`, each with `pages` (one or more, in left-to-right
+order, the phone swipes between them) and `main`, the id of the page the call
+opens on. A page has an `id`, a `portrait` layout and a `landscape` one
 (`null`: the app arranges the portrait layout next to the controls). A layout
 has an optional `background` (`snapshot`, `stream` or `image`, with `dim`
 0-80 %) and three zones, `top`, `middle` and `bottom`, each a list of rows;

@@ -10,7 +10,7 @@ from custom_components.calltrigger.const import DOMAIN
 from homeassistant.components.camera import CameraEntityFeature
 from homeassistant.core import HomeAssistant
 
-from .conftest import DOORBELL
+from .conftest import DOORBELL, one_page
 from .test_integration import _cmd
 
 
@@ -22,21 +22,19 @@ def _stream_row(camera: str | None) -> dict:
 def _definition() -> dict:
     definition = copy.deepcopy(DOORBELL)
     definition["screens"] = {
-        "ringing": {
-            "portrait": {
-                "zones": {"top": [_stream_row("camera.door"), {"columns": [None]}]},
-            },
-            "landscape": {
+        "ringing": one_page(
+            {"zones": {"top": [_stream_row("camera.door"), {"columns": [None]}]}},
+            {
                 "background": {"type": "stream", "camera_entity": "camera.yard"},
                 "zones": {"middle": [{"columns": [{"type": "text", "text": "Hi"}]}]},
             },
-        },
-        "active": {
-            "portrait": {
+        ),
+        "active": one_page(
+            {
                 "background": {"type": "snapshot", "source": "title"},
                 "zones": {"bottom": [_stream_row("camera.door")]},
-            },
-        },
+            }
+        ),
     }
     return definition
 
