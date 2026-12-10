@@ -11,26 +11,26 @@ from custom_components.calltrigger.const import DOMAIN
 from custom_components.calltrigger.screens import SCREENS_SCHEMA, iter_elements
 from homeassistant.core import HomeAssistant
 
-from .conftest import DOORBELL
+from .conftest import DOORBELL, one_page
 from .test_integration import _cmd
 
 
 def _screens(*rows: dict, landscape: dict | None = None) -> dict:
     layout = {"zones": {"middle": list(rows)}}
     return {
-        "ringing": {"portrait": layout, "landscape": landscape},
-        "active": {"portrait": {"zones": {}}},
+        "ringing": one_page(layout, landscape),
+        "active": one_page({"zones": {}}),
     }
 
 
 def test_valid_screens_are_completed() -> None:
     """Defaults: row alignment, empty zones, automatic landscape."""
     screens = SCREENS_SCHEMA(_screens({"columns": [{"type": "spacer"}, None]}))
-    ringing = screens["ringing"]
+    ringing = screens["ringing"]["pages"][0]
     assert ringing["landscape"] is None
     assert ringing["portrait"]["zones"]["top"] == []
     assert ringing["portrait"]["zones"]["middle"][0]["valign"] == "center"
-    assert screens["active"]["portrait"]["zones"] == {
+    assert screens["active"]["pages"][0]["portrait"]["zones"] == {
         "top": [],
         "middle": [],
         "bottom": [],
@@ -60,7 +60,43 @@ def test_invalid_rows_refused(row: dict) -> None:
 def test_unknown_zone_refused() -> None:
     """Only top, middle and bottom."""
     screens = _screens()
-    screens["ringing"]["portrait"]["zones"]["side"] = []
+    screens["ringing"]["pages"][0]["portrait"]["zones"]["side"] = []
+    with pytest.raises(vol.Invalid):
+        SCREENS_SCHEMA(screens)
+
+
+def _page(page_id: str, text: str) -> dict:
+    row = {"columns": [{"type": "text", "text": text}]}
+    return {"id": page_id, "portrait": {"zones": {"middle": [row]}}}
+
+
+def test_pages_around_the_main_one() -> None:
+    """Pages on both sides of the main one, all covered by iter_elements."""
+    screens = _screens()
+    screens["ringing"] = {
+        "main": "door",
+        "pages": [
+            _page("yard", "left"),
+            _page("door", "main"),
+            _page("garage", "right"),
+        ],
+    }
+    screens = SCREENS_SCHEMA(screens)
+    assert [e["text"] for e in iter_elements(screens)] == ["left", "main", "right"]
+
+
+@pytest.mark.parametrize(
+    "screen",
+    [
+        {"main": "door", "pages": []},
+        {"main": "other", "pages": [_page("door", "a")]},
+        {"main": "door", "pages": [_page("door", "a"), _page("door", "b")]},
+        {"pages": [_page("door", "a")]},
+    ],
+)
+def test_invalid_pages_refused(screen: dict) -> None:
+    """At least one page, unique ids, main among them."""
+    screens = _screens() | {"ringing": screen}
     with pytest.raises(vol.Invalid):
         SCREENS_SCHEMA(screens)
 
@@ -87,7 +123,7 @@ async def test_save_checks_screens_and_references(
     """Invalid screens and unknown sources or actions are refused on save."""
     admin = await hass_ws_client(hass)
     saved = await _cmd(admin, type=f"{DOMAIN}/definitions/save", definition=DOORBELL)
-    assert saved["result"]["screens"]["ringing"]["landscape"] is None
+    assert saved["result"]["screens"]["ringing"]["pages"][0]["landscape"] is None
 
     for screens in (
         _screens({"columns": [None] * 5}),

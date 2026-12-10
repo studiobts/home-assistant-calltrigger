@@ -296,11 +296,36 @@
     },
     "screen": {
       "type": "object",
-      "description": "Portrait layout and optional landscape layout (null: the app arranges the portrait layout next to the controls).",
+      "description": "Pages of a screen in left-to-right order; the phone swipes between them and the call opens on the main one.",
       "required": [
+        "main",
+        "pages"
+      ],
+      "properties": {
+        "main": {
+          "type": "string",
+          "description": "Id of the page the call opens on."
+        },
+        "pages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/page"
+          }
+        }
+      }
+    },
+    "page": {
+      "type": "object",
+      "description": "One page of a screen: portrait layout and optional landscape layout (null: the app arranges the portrait layout next to the controls).",
+      "required": [
+        "id",
         "portrait"
       ],
       "properties": {
+        "id": {
+          "type": "string"
+        },
         "portrait": {
           "$ref": "#/$defs/layout"
         },

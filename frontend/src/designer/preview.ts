@@ -21,7 +21,7 @@ import type {
 } from "../types";
 import { actionOf, blockInfo, sourceOf } from "./blocks.ts";
 import type { PhoneModel } from "./devices/devices.ts";
-import { ZONES } from "./model.ts";
+import { ZONES, mainPage } from "./model.ts";
 
 const FRAMES = import.meta.glob("./devices/frames/*.svg", { eager: true, query: "?url", import: "default" }) as Record<
   string,
@@ -49,7 +49,7 @@ export interface PhoneView {
 
 /** The layout shown, and whether it is the automatic landscape one. */
 export const shownLayout = (d: CallDefinition, screen: ScreenName, orientation: Orientation) => {
-  const layouts = d.screens[screen];
+  const layouts = mainPage(d.screens[screen]);
   const custom = orientation === "landscape" ? layouts.landscape : null;
   return { layout: custom ?? layouts.portrait, automatic: orientation === "landscape" && !custom };
 };

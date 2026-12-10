@@ -2,7 +2,7 @@
 // holding 1 to 4 columns, each empty (null) or with one element.
 // Every operation returns a new layout and leaves its argument untouched.
 
-import type { Cell, Layout, Row, ScreenElement, ScreenLayouts, VAlign, Zone } from "../types";
+import type { Cell, Layout, Row, Screen, ScreenElement, ScreenLayouts, ScreenPage, VAlign, Zone } from "../types";
 
 export const ZONES: readonly Zone[] = ["top", "middle", "bottom"];
 export const MAX_COLUMNS = 4;
@@ -12,6 +12,21 @@ export const newId = (prefix: string): string => `${prefix}${Math.random().toStr
 export const newRow = (columns: Cell[], valign: VAlign = "center"): Row => ({ id: newId("r"), valign, columns });
 
 export const emptyLayout = (): Layout => ({ background: null, zones: { top: [], middle: [], bottom: [] } });
+
+/** A screen with one page, its main one. */
+export const singlePage = (portrait: Layout, landscape: Layout | null = null): Screen => {
+  const id = newId("p");
+  return { main: id, pages: [{ id, portrait, landscape }] };
+};
+
+/** The page the call opens on. */
+export const mainPage = (screen: Screen): ScreenPage => screen.pages.find((page) => page.id === screen.main)!;
+
+/** The screen with its main page replaced. */
+export const withMainPage = (screen: Screen, page: ScreenLayouts): Screen => ({
+  ...screen,
+  pages: screen.pages.map((p) => (p.id === screen.main ? { ...page, id: p.id } : p)),
+});
 
 export interface RowPlace {
   zone: Zone;
@@ -192,7 +207,7 @@ export const withNewIds = <T>(value: T): T =>
   JSON.parse(JSON.stringify(value), (key, v) => (key === "id" ? newId(String(v).charAt(0) || "b") : v));
 
 /** Custom landscape layout: a copy of the portrait one, with its own ids. */
-export const customLandscape = (screen: ScreenLayouts): ScreenLayouts => ({
+export const customLandscape = <T extends ScreenLayouts>(screen: T): T => ({
   ...screen,
   landscape: withNewIds(screen.portrait),
 });

@@ -179,6 +179,17 @@ export interface ScreenLayouts {
   landscape: Layout | null;
 }
 
+/** One page of a screen: the phone swipes between the pages of a screen. */
+export interface ScreenPage extends ScreenLayouts {
+  id: string;
+}
+
+/** Pages in left-to-right order; the call opens on the main one. */
+export interface Screen {
+  main: string;
+  pages: ScreenPage[];
+}
+
 export type ScreenName = "ringing" | "active";
 export type Orientation = "portrait" | "landscape";
 
@@ -192,7 +203,7 @@ export interface CallDefinition {
   targets: Targets;
   ring: Ring;
   data_sources: DataSource[];
-  screens: Record<ScreenName, ScreenLayouts>;
+  screens: Record<ScreenName, Screen>;
   actions: Action[];
   options: {
     /** No triggers: the call is started only by automations (trigger_call). */
