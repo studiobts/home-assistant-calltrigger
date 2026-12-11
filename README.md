@@ -1,9 +1,7 @@
 # CallTrigger for Home Assistant
 
 <p align="center">
-  <img src="https://github.com/studiobts/home-assistant-calltrigger/blob/main/docs/images/call.png?raw=true" alt="Incoming call on the phone" height="355">
-  &nbsp;&nbsp;
-  <img src="https://github.com/studiobts/home-assistant-calltrigger/blob/main/docs/images/designer.png?raw=true" alt="Call screen designer in the panel" height="355">
+  <img src="https://github.com/studiobts/home-assistant-calltrigger/blob/main/docs/images/featured.jpg?raw=true" width="100%">
 </p>
 
 Turns Home Assistant events into **phone calls** on the CallTrigger mobile app:
@@ -30,6 +28,11 @@ configured from the panel. Step-by-step instructions are in the guide on
 [calltrigger.app](https://www.calltrigger.app).
 
 ## Panel
+
+<p align="center">
+  <img src="https://github.com/studiobts/home-assistant-calltrigger/blob/main/docs/images/designer.png?raw=true" alt="Call screen designer in the panel" width="100%">
+</p>
+
 
 The panel (admins only, version shown next to the title) has four tabs:
 
