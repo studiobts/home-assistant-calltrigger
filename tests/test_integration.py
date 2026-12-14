@@ -26,6 +26,7 @@ from custom_components.calltrigger.security.crypto import (
     encrypt_payload,
 )
 from homeassistant.components.camera import Image
+from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
@@ -64,6 +65,12 @@ async def test_setup_panel_and_single_entry(
     assert setup_integration.state.value == "loaded"
     panels = hass.data["frontend_panels"]
     assert panels[PANEL_URL_PATH].require_admin
+    # The sidebar icon comes from the icon set loaded at frontend startup.
+    assert panels[PANEL_URL_PATH].sidebar_icon == "calltrigger:logo"
+    assert any(
+        url.startswith("/calltrigger_static/calltrigger-icons.js?v=")
+        for url in hass.data[DATA_EXTRA_MODULE_URL].urls
+    )
 
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": "user"}

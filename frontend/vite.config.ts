@@ -1,12 +1,15 @@
 import { defineConfig } from "vite";
 
-// Builds the panel as a single ES module served by the integration.
+// Builds the panel and the icon set as ES modules served by the integration.
 export default defineConfig({
   build: {
     lib: {
-      entry: "src/calltrigger-panel.ts",
+      entry: {
+        "calltrigger-panel": "src/calltrigger-panel.ts",
+        "calltrigger-icons": "src/calltrigger-icons.ts",
+      },
       formats: ["es"],
-      fileName: () => "calltrigger-panel.js",
+      fileName: (_format, entryName) => `${entryName}.js`,
     },
     outDir: "../custom_components/calltrigger/frontend",
     emptyOutDir: true,
