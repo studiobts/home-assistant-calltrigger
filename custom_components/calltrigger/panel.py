@@ -20,12 +20,22 @@ from .const import (
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
 PANEL_FILE = "calltrigger-panel.js"
+ICONS_FILE = "calltrigger-icons.js"
 
 
-async def async_register_static_path(hass: HomeAssistant) -> None:
-    """Serve the panel files. Static paths cannot be removed, so this runs once."""
+async def async_register_frontend(hass: HomeAssistant) -> None:
+    """Serve the panel files and load the icon set in the frontend.
+
+    Static paths cannot be removed, so this runs once. The icon set is loaded
+    at frontend startup, not by the panel, so the sidebar shows its icon
+    before the panel is first opened.
+    """
     await hass.http.async_register_static_paths(
         [StaticPathConfig(FRONTEND_STATIC_URL, str(FRONTEND_DIR), cache_headers=False)]
+    )
+    integration = await async_get_integration(hass, DOMAIN)
+    frontend.add_extra_js_url(
+        hass, f"{FRONTEND_STATIC_URL}/{ICONS_FILE}?v={integration.version}"
     )
 
 

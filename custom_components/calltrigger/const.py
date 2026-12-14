@@ -26,7 +26,8 @@ PLANS: Final = ("free", "trial", "pro")
 PANEL_URL_PATH: Final = "calltrigger"
 PANEL_ELEMENT: Final = "calltrigger-panel"
 PANEL_TITLE: Final = "CallTrigger"
-PANEL_ICON: Final = "mdi:phone-ring"
+# Registered by the icon set module served with the panel.
+PANEL_ICON: Final = "calltrigger:logo"
 FRONTEND_STATIC_URL: Final = "/calltrigger_static"
 
 # Authenticated view serving call snapshots.

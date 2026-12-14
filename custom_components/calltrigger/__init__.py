@@ -2,7 +2,8 @@
 
 Setup flow:
 - ``async_setup`` registers what must exist once per Home Assistant run:
-  services, WebSocket commands, HTTP views and the panel static files;
+  services, WebSocket commands, HTTP views, the panel static files and
+  the icon set loaded by the frontend;
 - ``async_setup_entry`` loads the stored configuration, starts the triggers
   and adds the panel to the sidebar;
 - ``async_unload_entry`` stops everything started by the entry.
@@ -23,7 +24,7 @@ from .call_manager import CallManager
 from .const import DOMAIN
 from .devices import DeviceManager
 from .pairing import PairingCodes
-from .panel import async_register_panel, async_register_static_path, async_remove_panel
+from .panel import async_register_frontend, async_register_panel, async_remove_panel
 from .relay import RelayClient
 from .runtime import CallTriggerConfigEntry, CallTriggerData
 from .services import async_setup_services
@@ -34,13 +35,13 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register services, APIs and static files."""
+    """Register services, APIs, static files and the icon set."""
     async_setup_services(hass)
     for command in (*ADMIN_COMMANDS, *APP_COMMANDS):
         websocket_api.async_register_command(hass, command)
     hass.http.register_view(CallImageView())
     hass.http.register_view(PairView())
-    await async_register_static_path(hass)
+    await async_register_frontend(hass)
     return True
 
 
