@@ -101,7 +101,7 @@ aad     = "calltrigger:v1:<kind>"
 
 | Kind | Payload |
 |---|---|
-| `incoming_call` | `call_id`, `definition_id`, `config_version`, `priority`, `texts?` (rendered templates, when small), `escalation?` (`true` when the call reaches the escalation targets: Free phones do not ring) |
+| `incoming_call` | `call_id`, `definition_id`, `config_version`, `priority`, `texts?` (rendered templates, when small), `escalation?` (`true` when the call reaches the escalation targets: Free phones do not ring), `trace?` (`true` with latency tracing: the phone reports its timing, see below) |
 | `call_cancelled` | `call_id`, `state` (`answered` elsewhere, `missed`, `declined`, `cancelled`, `ended`), `broadcast?` (`true` when answered on a call that keeps ringing on the other phones: Pro phones keep ringing, Free phones stop) |
 | `config_updated` | `config_version` |
 
@@ -115,6 +115,8 @@ aad     = "calltrigger:v1:<kind>"
 | `decline` | `device_id`, `call_id` | call |
 | `hangup` | `device_id`, `call_id` | call |
 | `run_action` | `device_id`, `call_id`, `action_id`, `code?` | call |
+| `time` | `device_id` | `{now}`: Home Assistant clock (ms since the epoch) |
+| `report_timing` | `device_id`, `call_id`, `report` | nothing |
 
 A call contains `id`, `definition_id`, `state`, `started_at`, `ended_at`,
 `device_ids`, `answered_by`, `variables`, `overrides` and `data` (results of
@@ -131,3 +133,28 @@ Error codes: `not_paired` (the connection does not use a pairing token),
 
 Streams use the standard Home Assistant camera APIs (WebRTC, HLS) and live
 entity states use `subscribe_entities`.
+
+## Latency tracing
+
+When an `incoming_call` push has `trace: true`, the phone records, on its
+monotonic clock (ms, `SystemClock.elapsedRealtime`), when the call reached
+each step: `received` (push arrived), `notified` (ringing), `opened` (the
+notification opened the app), `screen` (call screen shown), `loaded`
+(`get_call` answered). It then calls `time`, noting its clock before
+(`sent`) and after (`received`) the answer, and sends `report_timing` with:
+
+```
+report = {
+  marks:  { received, notified?, opened?, screen?, loaded? },
+  sync:   { sent, received, server_time },        // server_time = time.now
+  fcm?:   { priority, original_priority, sent_time },
+  device?: { idle, interactive, power_save, standby_bucket,
+             full_screen_intent, network, waiting }
+}
+```
+
+Home Assistant maps each mark to its clock as
+`server_time + mark - (sent + received) / 2`, with an error of at most
+`(received - sent) / 2`. Only the first report of each phone counts; calls
+without tracing ignore reports. A phone that does not show the call keeps
+its report and sends it the next time the app connects to that home.

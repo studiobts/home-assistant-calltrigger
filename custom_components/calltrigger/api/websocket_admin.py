@@ -14,6 +14,7 @@ from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 from ..const import DOMAIN, PAIR_LINK, PROTOCOL_VERSION
 from ..runtime import CallTriggerData, get_runtime
+from ..timing import with_summary
 from ..validation import InvalidDefinition, async_validate_definition
 
 
@@ -225,7 +226,8 @@ SETTINGS_SCHEMA = vol.Schema(
                     vol.Coerce(int), vol.Range(min=1, max=65535)
                 ),
             },
-        }
+        },
+        vol.Required("diagnostics"): {vol.Required("trace_latency"): bool},
     }
 )
 
@@ -359,7 +361,13 @@ def ws_history(
 ) -> None:
     """Return the recent calls, newest first."""
     if data := _runtime(hass, connection, msg):
-        connection.send_result(msg["id"], [c.as_dict() for c in data.calls.history()])
+        connection.send_result(
+            msg["id"],
+            [
+                c.as_dict() | {"timing": with_summary(c.timing)}
+                for c in data.calls.history()
+            ],
+        )
 
 
 ADMIN_COMMANDS = (

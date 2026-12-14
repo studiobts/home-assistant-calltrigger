@@ -54,10 +54,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: CallTriggerConfigEntry) 
     calls = CallManager(hass, store, devices, relay)
 
     @callback
-    def on_trigger(definition_id: str, source: dict, trigger: dict) -> None:
+    def on_trigger(
+        definition_id: str, source: dict, trigger: dict, fired_at: float
+    ) -> None:
         entry.async_create_task(
             hass,
-            calls.async_start(definition_id, source=source, trigger=trigger),
+            calls.async_start(
+                definition_id, source=source, trigger=trigger, triggered_at=fired_at
+            ),
             f"{DOMAIN} call {definition_id}",
         )
 

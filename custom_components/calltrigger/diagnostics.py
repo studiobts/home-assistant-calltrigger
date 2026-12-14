@@ -17,6 +17,7 @@ from homeassistant.loader import async_get_integration
 
 from .const import DOMAIN, PROTOCOL_VERSION, RELAY_URL
 from .runtime import CallTriggerConfigEntry
+from .timing import with_summary
 
 TO_REDACT = {"relay_token", "encryption_key", "refresh_token_id"}
 
@@ -92,5 +93,8 @@ async def async_get_config_entry_diagnostics(
         },
         "definitions": definitions,
         "devices": async_redact_data(devices, TO_REDACT),
-        "calls": [call.as_dict() for call in data.calls.history()],
+        "calls": [
+            call.as_dict() | {"timing": with_summary(call.timing)}
+            for call in data.calls.history()
+        ],
     }

@@ -1,8 +1,9 @@
 // Recent calls (kept in memory by the integration until restart).
 
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { api } from "../api";
 import { iconButton } from "../components/fields";
+import { timingDetails, timingStyles } from "../components/timing";
 import { sharedStyles } from "../styles";
 import type { CallDefinition, CallRecord, Device, HomeAssistant } from "../types";
 import { formatDate } from "../utils";
@@ -71,14 +72,17 @@ export class CbHistoryView extends LitElement {
                 ${this._calls.map(
                   (call) => html`
                     <div class="entry">
-                      <ha-icon icon=${STATE_ICONS[call.state] ?? "mdi:phone"}></ha-icon>
-                      <div class="info">
-                        <div>${this._definitionName(call.definition_id)}</div>
-                        <div class="muted">
-                          ${formatDate(call.started_at)} · ${call.state} · answered by
-                          ${this._deviceName(call.answered_by)}
+                      <div class="head">
+                        <ha-icon icon=${STATE_ICONS[call.state] ?? "mdi:phone"}></ha-icon>
+                        <div class="info">
+                          <div>${this._definitionName(call.definition_id)}</div>
+                          <div class="muted">
+                            ${formatDate(call.started_at)} · ${call.state} · answered by
+                            ${this._deviceName(call.answered_by)}
+                          </div>
                         </div>
                       </div>
+                      ${call.timing ? timingDetails(call.timing, (id) => this._deviceName(id)) : nothing}
                     </div>
                   `,
                 )}
@@ -90,6 +94,7 @@ export class CbHistoryView extends LitElement {
 
   static override styles = [
     sharedStyles,
+    timingStyles,
     css`
       .list {
         padding: 0;
@@ -97,10 +102,16 @@ export class CbHistoryView extends LitElement {
 
       .entry {
         display: flex;
-        align-items: center;
-        gap: 12px;
+        flex-direction: column;
+        gap: 8px;
         padding: 12px 16px;
         border-bottom: 1px solid var(--divider-color);
+      }
+
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
       }
 
       .entry:last-child {

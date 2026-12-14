@@ -26,7 +26,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
-from . import data_sources, streams
+from . import data_sources, streams, timing
 from .const import (
     DEFAULT_COOLDOWN,
     DEFAULT_RING_TIMEOUT,
@@ -37,6 +37,7 @@ from .const import (
     EVENT_CALL_ENDED,
     EVENT_CALL_MISSED,
     EVENT_CALL_STARTED,
+    EVENT_CALL_TIMING,
     HISTORY_SIZE,
     IMAGE_RETENTION,
     PUSH_CALL_CANCELLED,
@@ -122,11 +123,18 @@ class CallManager:
         source: dict[str, Any] | None = None,
         trigger: dict[str, Any] | None = None,
         only_device: Device | None = None,
+        triggered_at: float | None = None,
     ) -> Call | None:
         """Start a call. Return None if the cooldown is still running.
 
         ``only_device`` restricts the call to one device (test calls).
+        ``triggered_at`` is when the trigger fired (ms, latency tracing);
+        calls started otherwise count from now.
         """
+        if self._store.settings["diagnostics"]["trace_latency"]:
+            trace = timing.new_trace(triggered_at or timing.now_ms())
+        else:
+            trace = None
         definition = copy.deepcopy(self._store.definitions[definition_id])
         ring = definition.get("ring", {})
 
@@ -152,6 +160,7 @@ class CallManager:
             variables=variables or {},
             trigger=trigger or {},
             overrides=overrides or {},
+            timing=trace,
         )
         self._definitions[call.id] = definition
         self._add_to_history(call)
@@ -207,11 +216,18 @@ class CallManager:
         if escalation:
             # Pro feature: Free phones ignore it (the app applies the plan).
             payload["escalation"] = True
+        if call.timing is not None:
+            # The phones record when each step happens and report it.
+            payload["trace"] = True
         texts = {k: v for k, v in call.data.items() if isinstance(v, str)}
         if len(json.dumps(texts).encode()) <= MAX_PUSH_TEXTS_BYTES:
             payload["texts"] = texts
         await self._relay.async_push_many(
-            devices, PUSH_INCOMING_CALL, payload, high_priority=True
+            devices,
+            PUSH_INCOMING_CALL,
+            payload,
+            high_priority=True,
+            traces=None if call.timing is None else call.timing["devices"],
         )
 
     async def _push_cancelled(
@@ -345,6 +361,30 @@ class CallManager:
             },
             blocking=True,
             context=Context(user_id=device.user_id),
+        )
+
+    @callback
+    def async_report_timing(
+        self, call: Call, device: Device, report: dict[str, Any]
+    ) -> None:
+        """Store the latency report of a phone and fire it on the bus.
+
+        Only the first report of each phone counts; untraced calls ignore it.
+        """
+        if call.timing is None:
+            return
+        device_trace = call.timing["devices"].get(device.id)
+        if device_trace is None or "phone" in device_trace:
+            return
+        timing.apply_phone_report(device_trace, report)
+        self._hass.bus.async_fire(
+            EVENT_CALL_TIMING,
+            {
+                "call_id": call.id,
+                "definition_id": call.definition_id,
+                "device_id": device.id,
+                **timing.summarize(call.timing, device.id),
+            },
         )
 
     # Automation commands ----------------------------------------------------

@@ -28,6 +28,8 @@ export interface Settings {
     hls_live_offset_ms: number | null;
     webrtc_port: { enabled: boolean; host: string; port: number };
   };
+  /** Only for Home Assistant: latency tracing of the calls. */
+  diagnostics: { trace_latency: boolean };
 }
 
 /** The panel description Home Assistant passes to the panel element. */
@@ -247,6 +249,36 @@ export interface CallRecord {
   ended_at: string | null;
   device_ids: string[];
   answered_by: string | null;
+  /** Latency trace, when tracing was on when the call started. */
+  timing: CallTiming | null;
+}
+
+/** Duration of each step of a traced call on one phone, in ms (null: unknown). */
+export interface TimingSummary {
+  total_ms: number | null;
+  ha_ms: number | null;
+  relay_ms: number | null;
+  relay_network_ms: number | null;
+  relay_lookup_ms: number | null;
+  relay_fcm_ms: number | null;
+  relay_cold_start: boolean | null;
+  delivery_ms: number | null;
+  phone_ms: number | null;
+  open_ms: number | null;
+  load_ms: number | null;
+  sync_error_ms: number | null;
+  fcm_downgraded: boolean | null;
+  push_result: string | null;
+}
+
+export interface CallTiming {
+  trigger_at: number;
+  started_at: number;
+  devices: Record<
+    string,
+    { phone?: { device: Record<string, string | number | boolean | null> } }
+  >;
+  summary: Record<string, TimingSummary>;
 }
 
 export interface HaUser {

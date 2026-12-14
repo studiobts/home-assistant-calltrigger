@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import os
+import time
 from typing import Any
 from unittest.mock import patch
 
@@ -21,15 +22,28 @@ def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
     """Enable custom integrations in every test."""
 
 
+# Round trip of a push to the relay in the tests (ms).
+RELAY_MS = 150
+
+
 @pytest.fixture
 def pushes() -> list[dict[str, Any]]:
     """Capture the messages sent to the relay instead of sending them."""
     sent: list[dict[str, Any]] = []
 
-    async def fake_push(self, device, kind, payload, high_priority):
+    async def fake_push(self, device, kind, payload, high_priority, trace=None):
         # Encrypt as the real client does, so a bad stored key fails here.
         encrypt_payload(device.encryption_key, kind, payload)
         sent.append({"device": device.id, "kind": kind, "payload": payload})
+        if trace is not None:
+            # As the real client: times of the request, durations of the relay.
+            now = time.time() * 1000
+            trace |= {
+                "push_sent_at": now,
+                "push_done_at": now + RELAY_MS,
+                "push_result": "ok",
+                "relay": {"lookup_ms": 40, "fcm_ms": 60, "cold_start": False},
+            }
         return True
 
     with patch("custom_components.calltrigger.relay.RelayClient.async_push", fake_push):
