@@ -47,7 +47,8 @@ class CallTriggerStore:
         self.definitions = {d["id"]: d for d in data.get("definitions", [])}
         self.devices = {d["id"]: Device(**d) for d in data.get("devices", [])}
         self.config_version = data.get("config_version", 0)
-        self.settings = data.get("settings", self.settings)
+        # Sections added to the defaults later get their default values.
+        self.settings = self.settings | data.get("settings", {})
         self.favorites = data.get("favorites", [])
         # Tokens deleted from the user profiles meanwhile are forgotten.
         self.pairing_tokens = {

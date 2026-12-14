@@ -45,7 +45,10 @@ DEFAULT_SETTINGS: Final = {
         "hls_buffer_ms": None,
         "hls_live_offset_ms": None,
         "webrtc_port": {"enabled": False, "host": "", "port": DEFAULT_WEBRTC_PORT},
-    }
+    },
+    # Latency tracing of the calls (see timing.py): pushes ask the phones to
+    # report when each step happened.
+    "diagnostics": {"trace_latency": False},
 }
 
 # Call lifecycle.
@@ -64,6 +67,8 @@ EVENT_CALL_DECLINED: Final = f"{DOMAIN}_call_declined"
 EVENT_CALL_MISSED: Final = f"{DOMAIN}_call_missed"
 EVENT_CALL_ENDED: Final = f"{DOMAIN}_call_ended"
 EVENT_ACTION_EXECUTED: Final = f"{DOMAIN}_action_executed"
+# Latency of a traced call on one phone (see timing.py).
+EVENT_CALL_TIMING: Final = f"{DOMAIN}_call_timing"
 
 # Push message kinds understood by the relay and the app.
 PUSH_INCOMING_CALL: Final = "incoming_call"

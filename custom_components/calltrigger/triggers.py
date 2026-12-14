@@ -20,12 +20,13 @@ from homeassistant.helpers import condition, config_validation as cv, trigger
 
 from .const import DOMAIN
 from .models import CallDefinition
+from .timing import now_ms
 
 _LOGGER = logging.getLogger(__name__)
 
-# Called with the definition id, a description of what fired and the
-# ``trigger`` variable of Home Assistant (as in an automation).
-FireCallback = Callable[[str, dict[str, Any], dict[str, Any]], None]
+# Called with the definition id, a description of what fired, the ``trigger``
+# variable of Home Assistant (as in an automation) and when it fired (ms).
+FireCallback = Callable[[str, dict[str, Any], dict[str, Any], float], None]
 
 
 async def async_validate_triggers(
@@ -106,6 +107,8 @@ class TriggerManager:
         def on_trigger(
             run_variables: dict[str, Any], context: Context | None = None
         ) -> None:
+            # Before the conditions: their time is part of the latency.
+            fired_at = now_ms()
             if check(run_variables):
                 fired = run_variables.get("trigger", {})
                 self._on_fire(
@@ -115,6 +118,7 @@ class TriggerManager:
                         "description": fired.get("description"),
                     },
                     fired,
+                    fired_at,
                 )
 
         # Disabled triggers are skipped by the helper itself.

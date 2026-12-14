@@ -23,6 +23,7 @@ from homeassistant.util import dt as dt_util
 from .const import PROTOCOL_VERSION, RELAY_URL
 from .models import Device
 from .security.crypto import encrypt_payload
+from .timing import now_ms
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,10 +44,24 @@ class RelayClient:
         self.last_push: dict[str, dict[str, Any]] = {}
 
     async def async_push(
-        self, device: Device, kind: str, payload: dict[str, Any], high_priority: bool
+        self,
+        device: Device,
+        kind: str,
+        payload: dict[str, Any],
+        high_priority: bool,
+        trace: dict[str, Any] | None = None,
     ) -> bool:
-        """Send one push message. Return True if the relay accepted it."""
-        result = await self._async_send(device, kind, payload, high_priority)
+        """Send one push message. Return True if the relay accepted it.
+
+        ``trace`` (latency tracing) receives when the request left and came
+        back, its result and the durations measured by the relay.
+        """
+        if trace is not None:
+            trace["push_sent_at"] = now_ms()
+        result = await self._async_send(device, kind, payload, high_priority, trace)
+        if trace is not None:
+            trace["push_done_at"] = now_ms()
+            trace["push_result"] = result
         self.last_push[device.id] = {
             "kind": kind,
             "at": dt_util.utcnow().isoformat(),
@@ -55,7 +70,12 @@ class RelayClient:
         return result == "ok"
 
     async def _async_send(
-        self, device: Device, kind: str, payload: dict[str, Any], high_priority: bool
+        self,
+        device: Device,
+        kind: str,
+        payload: dict[str, Any],
+        high_priority: bool,
+        trace: dict[str, Any] | None,
     ) -> str:
         """Send one push message: ``ok``, ``http_<status>`` or ``unreachable``."""
         body = {
@@ -86,6 +106,13 @@ class RelayClient:
                         response.status,
                     )
                     return f"http_{response.status}"
+                if trace is not None:
+                    # lookup_ms, fcm_ms, cold_start (see the relay /push).
+                    # The push is sent: an unreadable answer only loses them.
+                    try:
+                        trace["relay"] = await response.json()
+                    except (aiohttp.ContentTypeError, ValueError):
+                        trace["relay"] = None
         except (aiohttp.ClientError, TimeoutError) as err:
             _LOGGER.warning("Cannot reach the push relay: %s", err)
             return "unreachable"
@@ -119,11 +146,21 @@ class RelayClient:
         kind: str,
         payload: dict[str, Any],
         high_priority: bool,
+        traces: dict[str, dict[str, Any]] | None = None,
     ) -> None:
-        """Send the same message to the devices that have push, in parallel."""
+        """Send the same message to the devices that have push, in parallel.
+
+        With ``traces`` (latency tracing), each device gets its trace there.
+        """
         await asyncio.gather(
             *(
-                self.async_push(device, kind, payload, high_priority)
+                self.async_push(
+                    device,
+                    kind,
+                    payload,
+                    high_priority,
+                    None if traces is None else traces.setdefault(device.id, {}),
+                )
                 for device in devices
                 if device.relay_token
             )

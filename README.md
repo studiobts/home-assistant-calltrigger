@@ -215,6 +215,7 @@ someone answers, or send a notification when nobody does).
 | `calltrigger_call_missed` | nobody answered in time (after the escalation, if any) |
 | `calltrigger_call_ended` | the call is over, for any reason (`final_state` says which) |
 | `calltrigger_action_executed` | a button of the call screen was used (`action_id`) |
+| `calltrigger_call_timing` | a phone reported the latency of a call (only with latency tracing, see below) |
 
 Every event carries `call_id` (the running call), `definition_id` (the call
 configured in the panel) and `state`; the events caused by a phone also carry
@@ -238,3 +239,32 @@ If something does not work, Settings → Devices & services → CallTrigger →
 Download diagnostics gives a file with the configuration and the state of
 the phones, triggers and recent calls. Secrets are removed, so it can be
 attached to an issue.
+
+### Latency tracing
+
+To find out why a phone rings late, turn on **Trace call latency** in the
+panel (Settings → Diagnostics). Every call then records how long each step
+took, for each phone:
+
+| Field | Step |
+| --- | --- |
+| `ha_ms` | from the trigger to the push leaving Home Assistant |
+| `relay_ms` | push request to the relay, until FCM accepted it (`relay_lookup_ms`, `relay_fcm_ms`, `relay_network_ms`, `relay_cold_start` detail it) |
+| `delivery_ms` | from the relay to the phone (FCM; long when the phone is in Doze) |
+| `phone_ms` | from the push received to the phone ringing |
+| `total_ms` | from the trigger to the phone ringing |
+| `open_ms` | from ringing to the call screen (includes the tap on the notification when the phone is unlocked) |
+| `load_ms` | from the call screen to the call loaded from Home Assistant |
+
+The phone measures on its own clock and is aligned to Home Assistant with a
+round trip; `sync_error_ms` is the largest error of its times.
+`fcm_downgraded` tells whether FCM delivered the push at a lower priority
+than requested. The phone also reports its state when the push arrived
+(Doze, screen, power saving, standby bucket, full-screen permission,
+network).
+
+The panel History shows the steps of each call; the diagnostics file
+includes them; and the `calltrigger_call_timing` event carries them, so
+Home Assistant can keep statistics (for example a template sensor on
+`total_ms`). A phone sends its report when it shows the call, or the next
+time the app opens. The history is kept in memory: it is lost at restart.

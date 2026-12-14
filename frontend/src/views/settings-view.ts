@@ -82,6 +82,7 @@ export class CbSettingsView extends LitElement {
   private _onHls(v: FormData): void {
     const stream = this._settings!.stream;
     this._settings = {
+      ...this._settings!,
       stream: { ...stream, hls_buffer_ms: msValue(v.hls_buffer_ms), hls_live_offset_ms: msValue(v.hls_live_offset_ms) },
     };
   }
@@ -89,6 +90,7 @@ export class CbSettingsView extends LitElement {
   private _onPort(v: FormData): void {
     const stream = this._settings!.stream;
     this._settings = {
+      ...this._settings!,
       stream: {
         ...stream,
         webrtc_port: {
@@ -152,6 +154,21 @@ export class CbSettingsView extends LitElement {
             PORT_LABELS,
             (v) => this._onPort(v),
             PORT_HELPERS,
+          )}
+        </div>
+
+        <div class="card stack">
+          <h3>Diagnostics</h3>
+          ${form(
+            this.hass,
+            [{ name: "trace_latency", selector: { boolean: {} } }],
+            settings.diagnostics,
+            { trace_latency: "Trace call latency" },
+            (v) => (this._settings = { ...settings, diagnostics: { trace_latency: !!v.trace_latency } }),
+            {
+              trace_latency:
+                "Every call records how long each step takes, from the trigger to the phone ringing: shown in History, in the diagnostics file and in the calltrigger_call_timing event. Not sent to the phones.",
+            },
           )}
         </div>
 

@@ -13,7 +13,8 @@ SETTINGS = {
         "hls_buffer_ms": 800,
         "hls_live_offset_ms": None,
         "webrtc_port": {"enabled": True, "host": "", "port": 41239},
-    }
+    },
+    "diagnostics": {"trace_latency": False},
 }
 
 
