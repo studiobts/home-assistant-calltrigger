@@ -1,11 +1,12 @@
-// Recent calls (kept in memory by the integration until restart).
+// Call history: saved by the integration (Settings > History), or the calls
+// since the last restart. The calls are also in the Home Assistant logbook.
 
 import { LitElement, css, html, nothing } from "lit";
 import { api } from "../api";
 import { iconButton } from "../components/fields";
 import { timingDetails, timingStyles } from "../components/timing";
 import { sharedStyles } from "../styles";
-import type { CallDefinition, CallRecord, Device, HomeAssistant } from "../types";
+import type { CallRecord, Device, HistorySettings, HomeAssistant } from "../types";
 import { formatDate } from "../utils";
 import { showError } from "./events";
 
@@ -21,15 +22,15 @@ const STATE_ICONS: Record<string, string> = {
 export class CbHistoryView extends LitElement {
   static override properties = {
     hass: { attribute: false },
-    definitions: { attribute: false },
     devices: { attribute: false },
     _calls: { state: true },
+    _settings: { state: true },
   };
 
   declare hass: HomeAssistant;
-  declare definitions: CallDefinition[];
   declare devices: Device[];
   declare _calls: CallRecord[];
+  declare _settings: HistorySettings | undefined;
 
   constructor() {
     super();
@@ -43,18 +44,25 @@ export class CbHistoryView extends LitElement {
 
   private async _load(): Promise<void> {
     try {
-      this._calls = await api.history(this.hass);
+      const [calls, settings] = await Promise.all([api.history(this.hass), api.getSettings(this.hass)]);
+      this._calls = calls;
+      this._settings = settings.history;
     } catch (err) {
       showError(err);
     }
   }
 
-  private _definitionName(id: string): string {
-    return this.definitions.find((d) => d.id === id)?.name ?? id;
-  }
-
   private _deviceName(id: string | null): string {
     return (id && this.devices.find((d) => d.id === id)?.name) || "—";
+  }
+
+  private _hint(settings: HistorySettings) {
+    const kept = !settings.enabled
+      ? "Calls since the last Home Assistant restart (the history is off in Settings)."
+      : settings.limit === "days"
+        ? `Calls of the last ${settings.max_days} days.`
+        : `The last ${settings.max_calls} calls.`;
+    return html`${kept} Every call is also in the <a href="/logbook">Home Assistant logbook</a>.`;
   }
 
   protected override render() {
@@ -64,7 +72,7 @@ export class CbHistoryView extends LitElement {
           <h2>History</h2>
           ${iconButton("mdi:refresh", "Refresh", () => void this._load())}
         </div>
-        <p class="hint">Recent calls since the last Home Assistant restart.</p>
+        ${this._settings ? html`<p class="hint">${this._hint(this._settings)}</p>` : nothing}
         ${this._calls.length === 0
           ? html`<div class="card muted">No calls yet.</div>`
           : html`
@@ -75,7 +83,7 @@ export class CbHistoryView extends LitElement {
                       <div class="head">
                         <ha-icon icon=${STATE_ICONS[call.state] ?? "mdi:phone"}></ha-icon>
                         <div class="info">
-                          <div>${this._definitionName(call.definition_id)}</div>
+                          <div>${call.definition_name}</div>
                           <div class="muted">
                             ${formatDate(call.started_at)} · ${call.state} · answered by
                             ${this._deviceName(call.answered_by)}
