@@ -212,7 +212,7 @@ someone answers, or send a notification when nobody does).
 | Event | When |
 | --- | --- |
 | `calltrigger_call_started` | a call starts ringing |
-| `calltrigger_call_answered` | a phone answers |
+| `calltrigger_call_answered` | a phone answers (`answered_by_name`: its Home Assistant user, or the phone name) |
 | `calltrigger_call_declined` | every phone that was ringing declined |
 | `calltrigger_call_missed` | nobody answered in time (after the escalation, if any) |
 | `calltrigger_call_ended` | the call is over, for any reason (`final_state` says which) |
@@ -238,7 +238,7 @@ actions:
 ### Call history
 
 The call events are described in the Home Assistant **logbook** ("Front door
-answered on Pixel 8"), kept as long as the recorder keeps its data
+answered by Marco on Pixel 8"), kept as long as the recorder keeps its data
 (`purge_keep_days`), whatever the settings below.
 
 CallTrigger also keeps its own history (Settings → History, on by default),

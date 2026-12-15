@@ -61,7 +61,10 @@ def async_describe_events(
         call, phone, definition = names(data)
         event_type = event.event_type
         if event_type == EVENT_CALL_ANSWERED:
-            message = f"answered on {phone}"
+            name = data.get("answered_by_name")
+            message = (
+                f"answered by {name} on {phone}" if name else f"answered on {phone}"
+            )
         elif event_type == EVENT_CALL_ENDED:
             message = f"ended ({data.get('final_state')})"
         elif event_type == EVENT_ACTION_EXECUTED:

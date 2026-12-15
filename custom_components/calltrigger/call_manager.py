@@ -1,6 +1,7 @@
 """Lifecycle of the calls.
 
     ringing ──answer──▶ answered ──hangup──▶ ended
+       │    (first device answering; the others stop ringing and show who)
        │
        ├── every device declined ──▶ declined
        ├── timeout (after escalation) ──▶ missed
@@ -254,6 +255,9 @@ class CallManager:
             and (device := self._devices.get_active(device_id))
         ]
         payload: dict[str, Any] = {"call_id": call.id, "state": call.state}
+        if call.state == CallState.ANSWERED:
+            # Shown by the other phones ("Marco answered").
+            payload["answered_by_name"] = call.answered_by_name
         if broadcast:
             # Pro phones keep ringing, Free phones stop (the app applies the plan).
             payload["broadcast"] = True
@@ -264,17 +268,31 @@ class CallManager:
     # Device commands -------------------------------------------------------
 
     async def async_answer(self, call: Call, device: Device) -> None:
-        """Answer (or take over) a call from ``device``."""
-        broadcast = self._definitions[call.id].get("ring", {}).get("broadcast", False)
-        if call.state == CallState.ANSWERED and broadcast:
-            return  # Another device joins a broadcast call: nothing changes.
+        """Answer a call from ``device``: the first device answering takes it.
+
+        A device answering a call already answered elsewhere (two answers at
+        the same time, or joining a broadcast call) changes nothing: it gets
+        the call, which says who answered.
+        """
+        # Read before the state check: no await may run between the check and
+        # the change, so only one of two simultaneous answers wins.
+        name = await self._answerer_name(device)
+        if call.state == CallState.ANSWERED:
+            return
         if call.state != CallState.RINGING:
             raise CallError("The call is not ringing")
         call.state = CallState.ANSWERED
         call.answered_by = device.id
+        call.answered_by_name = name
         self._cancel_timeout(call)
-        self._fire(EVENT_CALL_ANSWERED, call, device)
+        self._fire(EVENT_CALL_ANSWERED, call, device, extra={"answered_by_name": name})
+        broadcast = self._definitions[call.id].get("ring", {}).get("broadcast", False)
         await self._push_cancelled(call, exclude=device.id, broadcast=broadcast)
+
+    async def _answerer_name(self, device: Device) -> str:
+        """Name of the Home Assistant user owning ``device``, or the phone name."""
+        user = await self._hass.auth.async_get_user(device.user_id)
+        return user.name if user and user.name else device.name
 
     async def async_decline(self, call: Call, device: Device) -> None:
         """Decline a ringing call on ``device``."""

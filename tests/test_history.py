@@ -151,6 +151,9 @@ async def test_logbook_descriptions(
     assert describe(EVENT_CALL_ANSWERED, device_id=DEVICE_A)["message"] == (
         f"answered on {phone}"
     )
+    assert describe(EVENT_CALL_ANSWERED, device_id=DEVICE_A, answered_by_name="Marco")[
+        "message"
+    ] == (f"answered by Marco on {phone}")
     assert (
         describe(EVENT_ACTION_EXECUTED, device_id=DEVICE_A, action_id="open")["message"]
         == f"button Open pressed on {phone}"

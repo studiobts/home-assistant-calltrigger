@@ -102,7 +102,7 @@ aad     = "calltrigger:v1:<kind>"
 | Kind | Payload |
 |---|---|
 | `incoming_call` | `call_id`, `definition_id`, `config_version`, `priority`, `texts?` (rendered templates, when small), `escalation?` (`true` when the call reaches the escalation targets: Free phones do not ring), `trace?` (`true` with latency tracing: the phone reports its timing, see below) |
-| `call_cancelled` | `call_id`, `state` (`answered` elsewhere, `missed`, `declined`, `cancelled`, `ended`), `broadcast?` (`true` when answered on a call that keeps ringing on the other phones: Pro phones keep ringing, Free phones stop) |
+| `call_cancelled` | `call_id`, `state` (`answered` elsewhere, `missed`, `declined`, `cancelled`, `ended`), `answered_by_name` (with `answered`: who answered, shown by the phone), `broadcast?` (`true` when answered on a call that keeps ringing on the other phones: Pro phones keep ringing, Free phones stop) |
 | `config_updated` | `config_version` |
 
 ## Calls
@@ -111,7 +111,7 @@ aad     = "calltrigger:v1:<kind>"
 |---|---|---|
 | `get_call` | `device_id`, `call_id` | call + `definition` |
 | `subscribe_call` | `device_id`, `call_id` | events with the call on every change |
-| `answer` | `device_id`, `call_id` | call |
+| `answer` | `device_id`, `call_id` | call (the first phone answering takes it; a call already answered elsewhere comes back unchanged, with `answered_by_name`) |
 | `decline` | `device_id`, `call_id` | call |
 | `hangup` | `device_id`, `call_id` | call |
 | `run_action` | `device_id`, `call_id`, `action_id`, `code?` | call |
@@ -119,7 +119,8 @@ aad     = "calltrigger:v1:<kind>"
 | `report_timing` | `device_id`, `call_id`, `report` | nothing |
 
 A call contains `id`, `definition_id`, `state`, `started_at`, `ended_at`,
-`device_ids`, `answered_by`, `variables`, `overrides` and `data` (results of
+`device_ids`, `answered_by`, `answered_by_name` (Home Assistant user owning the
+answering phone, or the phone name), `variables`, `overrides` and `data` (results of
 the data sources; snapshots as `{"url": "/api/calltrigger/image/..."}`,
 fetched with the user's bearer token). Snapshots are taken after the push:
 a snapshot not ready yet has no key in `data`, and arrives with a
