@@ -258,6 +258,7 @@ export interface CallRecord {
   ended_at: string | null;
   device_ids: string[];
   answered_by: string | null;
+  answered_by_name: string | null;
   /** Name of the call when it happened (it may have been renamed or deleted since). */
   definition_name: string;
   /** Latency trace, when tracing was on when the call started. */

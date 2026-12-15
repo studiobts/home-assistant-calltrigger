@@ -138,6 +138,9 @@ class Call:
     data: dict[str, Any] = field(default_factory=dict)
     images: dict[str, tuple[str, bytes]] = field(default_factory=dict)
     answered_by: str | None = None
+    # Who answered, shown on the other phones: the name of the Home Assistant
+    # user owning the phone, or the phone name.
+    answered_by_name: str | None = None
     declined_by: set[str] = field(default_factory=set)
     escalated: bool = False
     ended_at: str | None = None
@@ -168,6 +171,7 @@ class Call:
             "ended_at": self.ended_at,
             "device_ids": sorted(self.device_ids),
             "answered_by": self.answered_by,
+            "answered_by_name": self.answered_by_name,
             "variables": self.variables,
             "overrides": self.overrides,
             "data": self.data,

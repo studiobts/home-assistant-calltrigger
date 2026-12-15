@@ -98,6 +98,7 @@ async def test_full_call_flow(
     pushes,
     hass_ws_client,
     hass_read_only_access_token,
+    hass_admin_user,
 ) -> None:
     """Trigger, ring two devices, answer on one, run an action, end."""
     assert await async_setup_component(
@@ -158,7 +159,11 @@ async def test_full_call_flow(
         {
             "device": DEVICE_B,
             "kind": "call_cancelled",
-            "payload": {"call_id": call_id, "state": "answered"},
+            "payload": {
+                "call_id": call_id,
+                "state": "answered",
+                "answered_by_name": hass_admin_user.name,
+            },
         }
     ]
 
@@ -396,7 +401,12 @@ async def test_conditions_block_the_trigger(
 
 
 async def test_broadcast_answer_flags_the_cancel(
-    hass: HomeAssistant, setup_integration, pushes, hass_ws_client, paired_client
+    hass: HomeAssistant,
+    setup_integration,
+    pushes,
+    hass_ws_client,
+    paired_client,
+    hass_admin_user,
 ) -> None:
     """Answered with broadcast: the others get a flagged cancel (Pro keeps ringing)."""
     admin = await hass_ws_client(hass)
@@ -419,7 +429,12 @@ async def test_broadcast_answer_flags_the_cancel(
         {
             "device": DEVICE_B,
             "kind": "call_cancelled",
-            "payload": {"call_id": call_id, "state": "answered", "broadcast": True},
+            "payload": {
+                "call_id": call_id,
+                "state": "answered",
+                "answered_by_name": hass_admin_user.name,
+                "broadcast": True,
+            },
         }
     ]
     # Another phone can still join.
@@ -427,6 +442,48 @@ async def test_broadcast_answer_flags_the_cancel(
         phone_b, type=f"{DOMAIN}/answer", device_id=DEVICE_B, call_id=call_id
     )
     assert response["success"]
+
+
+async def test_simultaneous_answers_one_wins(
+    hass: HomeAssistant,
+    setup_integration,
+    pushes,
+    hass_ws_client,
+    paired_client,
+    hass_admin_user,
+) -> None:
+    """Two phones answering at the same time: one takes the call, both get it,
+    with the name of the Home Assistant user who took it.
+    """
+    admin = await hass_ws_client(hass)
+    phone_a, phone_b = await paired_client(), await paired_client()
+    await _register(phone_a, DEVICE_A, new_key())
+    await _register(phone_b, DEVICE_B, new_key())
+    await _cmd(admin, type=f"{DOMAIN}/definitions/save", definition=DOORBELL)
+    answered = async_capture_events(hass, EVENT_CALL_ANSWERED)
+    await hass.services.async_call(
+        DOMAIN, "trigger_call", {"call_id": "front_door"}, blocking=True
+    )
+    call_id = next(p for p in pushes if p["kind"] == "incoming_call")["payload"][
+        "call_id"
+    ]
+    pushes.clear()
+
+    responses = await asyncio.gather(
+        _cmd(phone_a, type=f"{DOMAIN}/answer", device_id=DEVICE_A, call_id=call_id),
+        _cmd(phone_b, type=f"{DOMAIN}/answer", device_id=DEVICE_B, call_id=call_id),
+    )
+    await hass.async_block_till_done()
+    assert len(answered) == 1
+    winner = answered[0].data["device_id"]
+    assert {r["result"]["answered_by"] for r in responses} == {winner}
+    assert {r["result"]["answered_by_name"] for r in responses} == {
+        hass_admin_user.name
+    }
+    assert answered[0].data["answered_by_name"] == hass_admin_user.name
+    assert [p["device"] for p in pushes if p["kind"] == "call_cancelled"] == [
+        DEVICE_B if winner == DEVICE_A else DEVICE_A
+    ]
 
 
 async def test_known_device_registers_again_silently(

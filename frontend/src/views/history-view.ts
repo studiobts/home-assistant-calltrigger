@@ -86,7 +86,7 @@ export class CbHistoryView extends LitElement {
                           <div>${call.definition_name}</div>
                           <div class="muted">
                             ${formatDate(call.started_at)} · ${call.state} · answered by
-                            ${this._deviceName(call.answered_by)}
+                            ${call.answered_by_name ?? this._deviceName(call.answered_by)}
                           </div>
                         </div>
                       </div>

@@ -5663,7 +5663,7 @@ var _r = [
                           <div>${e.definition_name}</div>
                           <div class="muted">
                             ${Vn(e.started_at)} · ${e.state} · answered by
-                            ${this._deviceName(e.answered_by)}
+                            ${e.answered_by_name ?? this._deviceName(e.answered_by)}
                           </div>
                         </div>
                       </div>
