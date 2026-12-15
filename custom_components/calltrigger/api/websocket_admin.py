@@ -228,6 +228,16 @@ SETTINGS_SCHEMA = vol.Schema(
             },
         },
         vol.Required("diagnostics"): {vol.Required("trace_latency"): bool},
+        vol.Required("history"): {
+            vol.Required("enabled"): bool,
+            vol.Required("limit"): vol.In(["calls", "days"]),
+            vol.Required("max_calls"): vol.All(
+                vol.Coerce(int), vol.Range(min=1, max=10000)
+            ),
+            vol.Required("max_days"): vol.All(
+                vol.Coerce(int), vol.Range(min=1, max=3650)
+            ),
+        },
     }
 )
 
@@ -364,8 +374,8 @@ def ws_history(
         connection.send_result(
             msg["id"],
             [
-                c.as_dict() | {"timing": with_summary(c.timing)}
-                for c in data.calls.history()
+                record | {"timing": with_summary(record["timing"])}
+                for record in data.calls.history()
             ],
         )
 

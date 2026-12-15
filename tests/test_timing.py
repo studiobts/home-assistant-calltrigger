@@ -21,6 +21,7 @@ TRACING = {
         "webrtc_port": {"enabled": False, "host": "", "port": 18555},
     },
     "diagnostics": {"trace_latency": True},
+    "history": {"enabled": True, "limit": "calls", "max_calls": 200, "max_days": 30},
 }
 
 

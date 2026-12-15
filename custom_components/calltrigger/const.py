@@ -13,6 +13,8 @@ PROTOCOL_VERSION: Final = 1
 # Persistent storage (.storage/calltrigger).
 STORAGE_KEY: Final = DOMAIN
 STORAGE_VERSION: Final = 1
+# Call history kept by CallTrigger (.storage/calltrigger.history), optional.
+HISTORY_STORAGE_KEY: Final = f"{DOMAIN}.history"
 
 # Push relay (Firebase Cloud Functions). The URL is a constant on purpose:
 # it must not be configurable, so a tampered config cannot redirect pushes.
@@ -50,11 +52,15 @@ DEFAULT_SETTINGS: Final = {
     # Latency tracing of the calls (see timing.py): pushes ask the phones to
     # report when each step happened.
     "diagnostics": {"trace_latency": False},
+    # Call history kept by CallTrigger (see history.py), limited by number of
+    # calls or by age. The events are always in the Home Assistant logbook.
+    "history": {"enabled": True, "limit": "calls", "max_calls": 200, "max_days": 30},
 }
 
 # Call lifecycle.
 DEFAULT_RING_TIMEOUT: Final = 30
 DEFAULT_COOLDOWN: Final = 10
+# Ended calls kept in memory (calls without the stored history, diagnostics).
 HISTORY_SIZE: Final = 50
 # Snapshots of ended calls are dropped after this delay (seconds).
 IMAGE_RETENTION: Final = 600

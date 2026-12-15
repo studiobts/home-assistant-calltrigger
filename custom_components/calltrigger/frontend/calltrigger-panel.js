@@ -5620,9 +5620,9 @@ var _r = [
 	static {
 		this.properties = {
 			hass: { attribute: !1 },
-			definitions: { attribute: !1 },
 			devices: { attribute: !1 },
-			_calls: { state: !0 }
+			_calls: { state: !0 },
+			_settings: { state: !0 }
 		};
 	}
 	constructor() {
@@ -5633,16 +5633,17 @@ var _r = [
 	}
 	async _load() {
 		try {
-			this._calls = await k.history(this.hass);
+			let [e, t] = await Promise.all([k.history(this.hass), k.getSettings(this.hass)]);
+			this._calls = e, this._settings = t.history;
 		} catch (e) {
 			Q(e);
 		}
 	}
-	_definitionName(e) {
-		return this.definitions.find((t) => t.id === e)?.name ?? e;
-	}
 	_deviceName(e) {
 		return e && this.devices.find((t) => t.id === e)?.name || "—";
+	}
+	_hint(e) {
+		return S`${e.enabled ? e.limit === "days" ? `Calls of the last ${e.max_days} days.` : `The last ${e.max_calls} calls.` : "Calls since the last Home Assistant restart (the history is off in Settings)."} Every call is also in the <a href="/logbook">Home Assistant logbook</a>.`;
 	}
 	render() {
 		return S`
@@ -5651,7 +5652,7 @@ var _r = [
           <h2>History</h2>
           ${Z("mdi:refresh", "Refresh", () => void this._load())}
         </div>
-        <p class="hint">Recent calls since the last Home Assistant restart.</p>
+        ${this._settings ? S`<p class="hint">${this._hint(this._settings)}</p>` : w}
         ${this._calls.length === 0 ? S`<div class="card muted">No calls yet.</div>` : S`
               <div class="card list">
                 ${this._calls.map((e) => S`
@@ -5659,7 +5660,7 @@ var _r = [
                       <div class="head">
                         <ha-icon icon=${Sr[e.state] ?? "mdi:phone"}></ha-icon>
                         <div class="info">
-                          <div>${this._definitionName(e.definition_id)}</div>
+                          <div>${e.definition_name}</div>
                           <div class="muted">
                             ${Vn(e.started_at)} · ${e.state} · answered by
                             ${this._deviceName(e.answered_by)}
@@ -5726,7 +5727,12 @@ var wr = 18555, Tr = { number: {
 	enabled: "Lets phones away from home use WebRTC (lowest delay) by reaching the go2rtc of Home Assistant directly. Requires forwarding a TCP port of the router to port 18555 of Home Assistant.",
 	host: "Empty: the address the phone uses to reach Home Assistant.",
 	port: `The port open on the router (default ${wr}; it may differ with a destination NAT).`
-}, Ar = (e) => typeof e == "number" ? e : null, jr = class extends D {
+}, Ar = {
+	enabled: "Keep the call history",
+	limit: "Limit",
+	max_calls: "Calls to keep",
+	max_days: "Days to keep"
+}, jr = { enabled: "CallTrigger saves every call (with its latency, when traced) and History shows them after a restart. Turning it off deletes the saved calls: History then shows the calls since the last restart." }, Mr = [["calls", "Number of calls"], ["days", "Age in days"]], Nr = (e) => typeof e == "number" ? e : null, Pr = class extends D {
 	static {
 		this.properties = {
 			hass: { attribute: !1 },
@@ -5761,8 +5767,20 @@ var wr = 18555, Tr = { number: {
 			...this._settings,
 			stream: {
 				...t,
-				hls_buffer_ms: Ar(e.hls_buffer_ms),
-				hls_live_offset_ms: Ar(e.hls_live_offset_ms)
+				hls_buffer_ms: Nr(e.hls_buffer_ms),
+				hls_live_offset_ms: Nr(e.hls_live_offset_ms)
+			}
+		};
+	}
+	_onHistory(e) {
+		let t = this._settings.history, n = (e, t) => typeof e == "number" && e >= 1 ? e : t;
+		this._settings = {
+			...this._settings,
+			history: {
+				enabled: !!e.enabled,
+				limit: e.limit === "days" ? "days" : "calls",
+				max_calls: n(e.max_calls, t.max_calls),
+				max_days: n(e.max_days, t.max_days)
 			}
 		};
 	}
@@ -5848,6 +5866,41 @@ var wr = 18555, Tr = { number: {
 		}, { trace_latency: "Every call records how long each step takes, from the trigger to the phone ringing: shown in History, in the diagnostics file and in the calltrigger_call_timing event. Not sent to the phones." })}
         </div>
 
+        <div class="card stack">
+          <h3>History</h3>
+          <p class="hint">
+            The calls are always in the Home Assistant logbook, kept as long as the recorder keeps its data.
+          </p>
+          ${A(this.hass, [{
+			name: "enabled",
+			selector: { boolean: {} }
+		}, ...e.history.enabled ? [{
+			name: "limit",
+			required: !0,
+			selector: { select: {
+				mode: "dropdown",
+				options: Re(Mr)
+			} }
+		}, e.history.limit === "days" ? {
+			name: "max_days",
+			required: !0,
+			selector: { number: {
+				min: 1,
+				max: 3650,
+				mode: "box",
+				unit_of_measurement: "days"
+			} }
+		} : {
+			name: "max_calls",
+			required: !0,
+			selector: { number: {
+				min: 1,
+				max: 1e4,
+				mode: "box"
+			} }
+		}] : []], e.history, Ar, (e) => this._onHistory(e), jr)}
+        </div>
+
         <div class="row end">
           <button
             class="primary"
@@ -5869,8 +5922,8 @@ var wr = 18555, Tr = { number: {
 	}
 };
 // src/calltrigger-panel.ts
-customElements.define("cb-settings-view", jr), fr();
-var Mr = [
+customElements.define("cb-settings-view", Pr), fr();
+var Fr = [
 	[
 		"calls",
 		"Calls",
@@ -5891,7 +5944,7 @@ var Mr = [
 		"Settings",
 		"mdi:cog"
 	]
-], Nr = class extends D {
+], Ir = class extends D {
 	static {
 		this.properties = {
 			hass: { attribute: !1 },
@@ -5939,7 +5992,7 @@ var Mr = [
       </div>
       ${this._editing ? w : S`
             <nav class="tabs">
-              ${Mr.map(([e, t, n]) => S`
+              ${Fr.map(([e, t, n]) => S`
                   <button
                     class="tab ${this._tab === e ? "selected" : ""}"
                     @click=${() => this._tab = e}
@@ -5978,11 +6031,7 @@ var Mr = [
           .users=${this._users}
           .definitions=${this._definitions}
         ></cb-devices-view>`;
-			case "history": return S`<cb-history-view
-          .hass=${this.hass}
-          .definitions=${this._definitions}
-          .devices=${this._devices}
-        ></cb-history-view>`;
+			case "history": return S`<cb-history-view .hass=${this.hass} .devices=${this._devices}></cb-history-view>`;
 			case "settings": return S`<cb-settings-view .hass=${this.hass}></cb-settings-view>`;
 		}
 	}
@@ -6061,5 +6110,5 @@ var Mr = [
     `];
 	}
 };
-customElements.define("calltrigger-panel", Nr);
-export { Nr as CallTriggerPanel };
+customElements.define("calltrigger-panel", Ir);
+export { Ir as CallTriggerPanel };

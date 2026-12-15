@@ -23,6 +23,7 @@ from .api.websocket_app import APP_COMMANDS
 from .call_manager import CallManager
 from .const import DOMAIN
 from .devices import DeviceManager
+from .history import CallHistory
 from .pairing import PairingCodes
 from .panel import async_register_frontend, async_register_panel, async_remove_panel
 from .relay import RelayClient
@@ -49,10 +50,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: CallTriggerConfigEntry) 
     """Start CallTrigger."""
     store = CallTriggerStore(hass)
     await store.async_load()
+    history = CallHistory(hass, store)
+    await history.async_load()
 
     relay = RelayClient(hass)
     devices = DeviceManager(hass, store, relay)
-    calls = CallManager(hass, store, devices, relay)
+    calls = CallManager(hass, store, devices, relay, history)
 
     @callback
     def on_trigger(
@@ -68,7 +71,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CallTriggerConfigEntry) 
 
     triggers = TriggerManager(hass, on_trigger)
     entry.runtime_data = CallTriggerData(
-        store, relay, devices, calls, triggers, PairingCodes(hass, store)
+        store, relay, devices, calls, triggers, PairingCodes(hass, store), history
     )
 
     @callback
@@ -83,11 +86,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: CallTriggerConfigEntry) 
     def on_config_changed() -> None:
         update_triggers()
         devices.async_schedule_config_push()
+        history.async_settings_changed()
 
     # Like automations, start listening once Home Assistant has started: the
     # integrations providing the triggers are then set up.
     entry.async_on_unload(async_at_started(hass, update_triggers))
     entry.async_on_unload(store.async_add_listener(on_config_changed))
+    entry.async_on_unload(history.async_start())
     entry.async_on_unload(triggers.async_stop)
     entry.async_on_unload(calls.async_shutdown)
     entry.async_on_unload(devices.async_shutdown)
@@ -103,6 +108,7 @@ async def async_unload_entry(
     data = entry.runtime_data
     await data.calls.async_cancel_all()
     await data.store.async_flush()
+    await data.history.async_flush()
     async_remove_panel(hass)
     return True
 
@@ -111,4 +117,6 @@ async def async_remove_entry(
     hass: HomeAssistant, entry: CallTriggerConfigEntry
 ) -> None:
     """Delete the stored configuration when the integration is removed."""
-    await CallTriggerStore(hass).async_remove()
+    store = CallTriggerStore(hass)
+    await store.async_remove()
+    await CallHistory(hass, store).async_remove()

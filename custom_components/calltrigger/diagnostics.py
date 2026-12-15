@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.loader import async_get_integration
 
-from .const import DOMAIN, PROTOCOL_VERSION, RELAY_URL
+from .const import DOMAIN, HISTORY_SIZE, PROTOCOL_VERSION, RELAY_URL
 from .runtime import CallTriggerConfigEntry
 from .timing import with_summary
 
@@ -94,7 +94,7 @@ async def async_get_config_entry_diagnostics(
         "definitions": definitions,
         "devices": async_redact_data(devices, TO_REDACT),
         "calls": [
-            call.as_dict() | {"timing": with_summary(call.timing)}
-            for call in data.calls.history()
+            record | {"timing": with_summary(record["timing"])}
+            for record in data.calls.history()[:HISTORY_SIZE]
         ],
     }

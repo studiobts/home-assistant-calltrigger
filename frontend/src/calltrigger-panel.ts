@@ -155,11 +155,7 @@ export class CallTriggerPanel extends LitElement {
           .definitions=${this._definitions}
         ></cb-devices-view>`;
       case "history":
-        return html`<cb-history-view
-          .hass=${this.hass}
-          .definitions=${this._definitions}
-          .devices=${this._devices}
-        ></cb-history-view>`;
+        return html`<cb-history-view .hass=${this.hass} .devices=${this._devices}></cb-history-view>`;
       case "settings":
         return html`<cb-settings-view .hass=${this.hass}></cb-settings-view>`;
     }

@@ -15,6 +15,7 @@ SETTINGS = {
         "webrtc_port": {"enabled": True, "host": "", "port": 41239},
     },
     "diagnostics": {"trace_latency": False},
+    "history": {"enabled": True, "limit": "days", "max_calls": 200, "max_days": 7},
 }
 
 

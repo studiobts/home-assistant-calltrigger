@@ -43,10 +43,12 @@ The panel (admins only, version shown next to the title) has four tabs:
   link opened on the phone itself, for the Home Assistant user you choose
   (valid 10 minutes, once; it holds the external address of Home Assistant,
   or the local one for phones that reach it only at home or through a VPN);
-- **History**: calls since the last restart;
+- **History**: the calls saved by CallTrigger (see "Call history" below),
+  or the calls since the last restart when the history is off;
 - **Settings**: valid for every phone, which receives them with its
   configuration and shows them read-only: HLS buffer and distance from live,
-  optional WebRTC away from home through an open port (see below).
+  optional WebRTC away from home through an open port (see below); and, for
+  Home Assistant only, the call history and latency tracing.
 
 A new call is created with a wizard; each step must be valid before the next
 one opens:
@@ -233,6 +235,19 @@ actions:
       entity_id: light.porch
 ```
 
+### Call history
+
+The call events are described in the Home Assistant **logbook** ("Front door
+answered on Pixel 8"), kept as long as the recorder keeps its data
+(`purge_keep_days`), whatever the settings below.
+
+CallTrigger also keeps its own history (Settings → History, on by default),
+shown in the panel History: every call is saved when it ends, with its
+latency when traced, without snapshots, in `.storage/calltrigger.history`.
+The oldest calls are dropped beyond the chosen limit: a number of calls
+(default 200) or an age in days (default 30). Turning the history off deletes
+the file; the panel then shows the calls since the last restart.
+
 ## Diagnostics
 
 If something does not work, Settings → Devices & services → CallTrigger →
@@ -267,4 +282,4 @@ The panel History shows the steps of each call; the diagnostics file
 includes them; and the `calltrigger_call_timing` event carries them, so
 Home Assistant can keep statistics (for example a template sensor on
 `total_ms`). A phone sends its report when it shows the call, or the next
-time the app opens. The history is kept in memory: it is lost at restart.
+time the app opens: a call already saved in the history is saved again.

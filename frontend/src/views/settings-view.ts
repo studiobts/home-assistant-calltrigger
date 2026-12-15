@@ -3,9 +3,9 @@
 
 import { LitElement, css, html, nothing } from "lit";
 import { api } from "../api";
-import { form, type FormData } from "../components/form";
+import { form, options, type FormData } from "../components/form";
 import { sharedStyles } from "../styles";
-import type { HomeAssistant, Settings } from "../types";
+import type { HistorySettings, HomeAssistant, Settings } from "../types";
 import { showError } from "./events";
 
 const DEFAULT_WEBRTC_PORT = 18555;
@@ -35,6 +35,23 @@ const PORT_HELPERS = {
   host: "Empty: the address the phone uses to reach Home Assistant.",
   port: `The port open on the router (default ${DEFAULT_WEBRTC_PORT}; it may differ with a destination NAT).`,
 };
+
+const HISTORY_LABELS = {
+  enabled: "Keep the call history",
+  limit: "Limit",
+  max_calls: "Calls to keep",
+  max_days: "Days to keep",
+};
+
+const HISTORY_HELPERS = {
+  enabled:
+    "CallTrigger saves every call (with its latency, when traced) and History shows them after a restart. Turning it off deletes the saved calls: History then shows the calls since the last restart.",
+};
+
+const LIMITS = [
+  ["calls", "Number of calls"],
+  ["days", "Age in days"],
+] as const;
 
 /** Empty number fields arrive as undefined: stored as null (player default). */
 const msValue = (value: unknown): number | null => (typeof value === "number" ? value : null);
@@ -84,6 +101,20 @@ export class CbSettingsView extends LitElement {
     this._settings = {
       ...this._settings!,
       stream: { ...stream, hls_buffer_ms: msValue(v.hls_buffer_ms), hls_live_offset_ms: msValue(v.hls_live_offset_ms) },
+    };
+  }
+
+  private _onHistory(v: FormData): void {
+    const history = this._settings!.history;
+    const count = (value: unknown, fallback: number) => (typeof value === "number" && value >= 1 ? value : fallback);
+    this._settings = {
+      ...this._settings!,
+      history: {
+        enabled: !!v.enabled,
+        limit: v.limit === "days" ? "days" : "calls",
+        max_calls: count(v.max_calls, history.max_calls),
+        max_days: count(v.max_days, history.max_days),
+      } satisfies HistorySettings,
     };
   }
 
@@ -169,6 +200,43 @@ export class CbSettingsView extends LitElement {
               trace_latency:
                 "Every call records how long each step takes, from the trigger to the phone ringing: shown in History, in the diagnostics file and in the calltrigger_call_timing event. Not sent to the phones.",
             },
+          )}
+        </div>
+
+        <div class="card stack">
+          <h3>History</h3>
+          <p class="hint">
+            The calls are always in the Home Assistant logbook, kept as long as the recorder keeps its data.
+          </p>
+          ${form(
+            this.hass,
+            [
+              { name: "enabled", selector: { boolean: {} } },
+              ...(settings.history.enabled
+                ? [
+                    {
+                      name: "limit",
+                      required: true,
+                      selector: { select: { mode: "dropdown", options: options(LIMITS) } },
+                    },
+                    settings.history.limit === "days"
+                      ? {
+                          name: "max_days",
+                          required: true,
+                          selector: { number: { min: 1, max: 3650, mode: "box", unit_of_measurement: "days" } },
+                        }
+                      : {
+                          name: "max_calls",
+                          required: true,
+                          selector: { number: { min: 1, max: 10000, mode: "box" } },
+                        },
+                  ]
+                : []),
+            ],
+            settings.history,
+            HISTORY_LABELS,
+            (v) => this._onHistory(v),
+            HISTORY_HELPERS,
           )}
         </div>
 

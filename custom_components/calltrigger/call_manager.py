@@ -44,6 +44,7 @@ from .const import (
     PUSH_INCOMING_CALL,
 )
 from .devices import DeviceManager
+from .history import CallHistory, call_record
 from .models import ActionConfig, Call, CallDefinition, CallState, Device
 from .relay import RelayClient
 from .store import CallTriggerStore
@@ -70,15 +71,18 @@ class CallManager:
         store: CallTriggerStore,
         devices: DeviceManager,
         relay: RelayClient,
+        stored_history: CallHistory,
     ) -> None:
         """Initialize the manager."""
         self._hass = hass
         self._store = store
+        self._stored_history = stored_history
         self._devices = devices
         self._relay = relay
         # Running and recently ended calls, by id.
         self.calls: dict[str, Call] = {}
         self._definitions: dict[str, CallDefinition] = {}
+        # Ids of the calls kept in memory, oldest first.
         self._history: deque[str] = deque()
         self._last_start: dict[str, float] = {}
         self._listeners: dict[str, list[CallListener]] = {}
@@ -89,9 +93,18 @@ class CallManager:
         """Return the definition copied when ``call`` started."""
         return self._definitions[call.id]
 
-    def history(self) -> list[Call]:
-        """Return the calls kept in memory, newest first."""
-        return [self.calls[call_id] for call_id in reversed(self._history)]
+    def history(self) -> list[dict[str, Any]]:
+        """Return the calls of the history, newest first.
+
+        With the stored history: the running calls, then the stored ones.
+        Without it: the calls kept in memory since the last restart.
+        """
+        calls = [self.calls[call_id] for call_id in reversed(self._history)]
+        if not self._stored_history.enabled:
+            return [call_record(c, self._definitions[c.id]) for c in calls]
+        return [
+            call_record(c, self._definitions[c.id]) for c in calls if c.is_active
+        ] + self._stored_history.records()
 
     def get_for_device(self, call_id: str, device: Device) -> Call:
         """Return a call ``device`` took part in, or raise."""
@@ -377,6 +390,9 @@ class CallManager:
         if device_trace is None or "phone" in device_trace:
             return
         timing.apply_phone_report(device_trace, report)
+        if not call.is_active:
+            # Reported after the end (the app was closed): save it too.
+            self._stored_history.async_record(call, self._definitions[call.id])
         self._hass.bus.async_fire(
             EVENT_CALL_TIMING,
             {
@@ -455,6 +471,7 @@ class CallManager:
         self._cancel_timeout(call)
         call.state = state
         call.ended_at = dt_util.utcnow().isoformat()
+        self._stored_history.async_record(call, self._definitions[call.id])
         if event:
             self._fire(event, call)
         self._fire(EVENT_CALL_ENDED, call, extra={"final_state": state})

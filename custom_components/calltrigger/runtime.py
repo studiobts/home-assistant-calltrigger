@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 from .call_manager import CallManager
 from .const import DOMAIN
 from .devices import DeviceManager
+from .history import CallHistory
 from .pairing import PairingCodes
 from .relay import RelayClient
 from .store import CallTriggerStore
@@ -26,6 +27,7 @@ class CallTriggerData:
     calls: CallManager
     triggers: TriggerManager
     pairing: PairingCodes
+    history: CallHistory
 
 
 type CallTriggerConfigEntry = ConfigEntry[CallTriggerData]

@@ -30,6 +30,15 @@ export interface Settings {
   };
   /** Only for Home Assistant: latency tracing of the calls. */
   diagnostics: { trace_latency: boolean };
+  /** Only for Home Assistant: call history kept by CallTrigger, and its limit. */
+  history: HistorySettings;
+}
+
+export interface HistorySettings {
+  enabled: boolean;
+  limit: "calls" | "days";
+  max_calls: number;
+  max_days: number;
 }
 
 /** The panel description Home Assistant passes to the panel element. */
@@ -249,6 +258,8 @@ export interface CallRecord {
   ended_at: string | null;
   device_ids: string[];
   answered_by: string | null;
+  /** Name of the call when it happened (it may have been renamed or deleted since). */
+  definition_name: string;
   /** Latency trace, when tracing was on when the call started. */
   timing: CallTiming | null;
 }
