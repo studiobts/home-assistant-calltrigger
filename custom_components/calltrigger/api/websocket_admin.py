@@ -176,13 +176,17 @@ async def ws_devices_delete(
 ) -> None:
     """Delete a device and its token. The phone has to be paired again.
 
-    Its place in this home at the relay is freed for another phone.
+    Its place in this home at the relay is freed for another phone, unless the
+    same phone was paired again: its new device has the same relay token.
     """
     if data := _runtime(hass, connection, msg):
         device = data.devices.devices.get(msg["device_id"])
         data.devices.async_delete(msg["device_id"])
         connection.send_result(msg["id"])
-        if device:
+        if device and not any(
+            other.relay_token == device.relay_token and data.devices.has_access(other)
+            for other in data.devices.devices.values()
+        ):
             await data.relay.async_release_slot(
                 device, await instance_id.async_get(hass)
             )

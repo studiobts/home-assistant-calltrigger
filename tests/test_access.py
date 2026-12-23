@@ -188,3 +188,26 @@ async def test_test_call_never_escalates(
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
     await hass.async_block_till_done()
     assert _rung(pushes) == {DEVICE_A, DEVICE_B}
+
+
+async def test_deleting_the_old_device_keeps_the_place_of_a_phone_paired_again(
+    hass: HomeAssistant,
+    setup_integration,
+    hass_ws_client,
+    paired_client,
+) -> None:
+    """The same phone paired again shares its relay token with its old device."""
+    admin = await hass_ws_client(hass)
+    await _register(await paired_client(), DEVICE_A, new_key())
+    await _register(await paired_client(), DEVICE_B, new_key())
+    devices = setup_integration.runtime_data.store.devices
+    devices[DEVICE_B].relay_token = devices[DEVICE_A].relay_token
+    with patch(
+        "custom_components.calltrigger.relay.RelayClient.async_release_slot"
+    ) as release:
+        await _cmd(admin, type=f"{DOMAIN}/devices/delete", device_id=DEVICE_B)
+        await hass.async_block_till_done()
+        assert not release.called
+        await _cmd(admin, type=f"{DOMAIN}/devices/delete", device_id=DEVICE_A)
+        await hass.async_block_till_done()
+        assert release.call_count == 1
