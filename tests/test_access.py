@@ -206,8 +206,9 @@ async def test_deleting_the_old_device_keeps_the_place_of_a_phone_paired_again(
         "custom_components.calltrigger.relay.RelayClient.async_release_slot"
     ) as release:
         await _cmd(admin, type=f"{DOMAIN}/devices/delete", device_id=DEVICE_B)
-        await hass.async_block_till_done()
+        # The place is freed after the answer, in a background task.
+        await hass.async_block_till_done(wait_background_tasks=True)
         assert not release.called
         await _cmd(admin, type=f"{DOMAIN}/devices/delete", device_id=DEVICE_A)
-        await hass.async_block_till_done()
+        await hass.async_block_till_done(wait_background_tasks=True)
         assert release.call_count == 1
