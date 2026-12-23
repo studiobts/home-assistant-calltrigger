@@ -99,7 +99,14 @@ export class CbDevicesView extends LitElement {
                     <div class="name">
                       ${device.name}
                       ${device.revoked ? html`<span class="badge warn">revoked</span>` : nothing}
-                      ${!device.revoked && !device.push_ready
+                      ${!device.revoked && !device.has_access
+                        ? html`<span
+                            class="badge warn"
+                            title="Its token or its user was removed in Home Assistant: this phone cannot ring. Delete it and pair it again."
+                            >access removed</span
+                          >`
+                        : nothing}
+                      ${device.has_access && !device.push_ready
                         ? html`<span class="badge warn" title="This phone cannot ring">no push</span>`
                         : nothing}
                       <span class="badge ${device.plan === "free" ? "" : "on"}">${PLAN_LABELS[device.plan]}</span>

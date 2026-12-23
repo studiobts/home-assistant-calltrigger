@@ -5,6 +5,7 @@ import { api } from "../api";
 import { iconButton } from "../components/fields";
 import { form } from "../components/form";
 import { FREE_CALLS } from "../plans";
+import { recipientsWarning } from "../editor/recipients.ts";
 import { missingScripts } from "../editor/validation";
 import { blankDefinition } from "../presets";
 import { sharedStyles } from "../styles";
@@ -105,7 +106,14 @@ export class CbCallsView extends LitElement {
   }
 
   protected override render() {
-    const activeDevices = this.devices.filter((d) => !d.revoked);
+    const alert = (text: string) => html`<div class="missing" role="alert">
+      <ha-icon icon="mdi:alert"></ha-icon>${text}
+    </div>`;
+    const warningOf = (definition: CallDefinition) => {
+      const warning = recipientsWarning(definition, this.devices);
+      return warning ? alert(warning) : nothing;
+    };
+    const activeDevices = this.devices.filter((d) => d.has_access);
     return html`
       <div class="stack">
         <div class="spread">
@@ -133,11 +141,10 @@ export class CbCallsView extends LitElement {
                       ${definition.triggers.length} trigger(s) ·
                       <code>${definition.id}</code>
                     </div>
-                    ${missingScripts(this.hass, definition).map(
-                      (script) => html`<div class="missing" role="alert">
-                        <ha-icon icon="mdi:alert"></ha-icon>The script ${script} of a button does not exist anymore.
-                      </div>`,
+                    ${missingScripts(this.hass, definition).map((script) =>
+                      alert(`The script ${script} of a button does not exist anymore.`),
                     )}
+                    ${warningOf(definition)}
                   </div>
                   <div class="tools">
                   <span class="badge ${definition.priority === "critical" ? "warn" : ""}">

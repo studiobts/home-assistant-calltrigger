@@ -32,12 +32,12 @@ export class SectionBase extends LitElement {
 
   /** Choices for the device pickers. */
   protected get deviceOptions(): [string, string][] {
-    return this.devices.filter((d) => !d.revoked).map((d) => [d.id, d.name]);
+    return this.devices.filter((d) => d.has_access).map((d) => [d.id, d.name]);
   }
 
   /** Choices for the user pickers: only the users with a paired device. */
   protected get userOptions(): [string, string][] {
-    const owners = new Set(this.devices.filter((d) => !d.revoked).map((d) => d.user_id));
+    const owners = new Set(this.devices.filter((d) => d.has_access).map((d) => d.user_id));
     return this.users.filter((u) => owners.has(u.id)).map((u) => [u.id, u.name]);
   }
 

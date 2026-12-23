@@ -28,7 +28,11 @@ The integration keeps the ids of the tokens it created. Every app command
 (`get_home`, `register_device` and the device commands) is refused with
 `not_paired` on a connection made with any other token (an OAuth login, a
 long-lived token created in the profile). A token serves one device: the
-device is bound to it at registration and its commands only work with it.
+device is bound to it at registration and its commands only work with it. A
+token no device has registered with 10 minutes after its creation is deleted
+(checked every 5 minutes), and so is every pairing token when the integration
+is removed. A device whose token or user no longer exists (deleted in Home
+Assistant) receives no pushes.
 
 Then, with the token:
 
