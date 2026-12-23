@@ -1,0 +1,52 @@
+name: Bug report
+description: Report a problem with the integration or the mobile app
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Do not include passwords, tokens, addresses of your Home Assistant or the support code of the app.
+        Questo modulo si può compilare anche in italiano.
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce it
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: integration_version
+    attributes:
+      label: Integration version
+      description: Shown next to the title of the CallTrigger panel.
+      placeholder: "0.15.0"
+    validations:
+      required: true
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+      description: Settings, About.
+      placeholder: "2026.12.0"
+    validations:
+      required: true
+  # The app fills this field by its id: src/support/contact.ts in app-calltrigger.
+  - type: textarea
+    id: app_details
+    attributes:
+      label: App and phone
+      description: Filled in when you open this form from the Support tab of the app. Otherwise write the app version, the phone model and its Android version.
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: "In Home Assistant: Settings, Devices & services, CallTrigger, Download diagnostics. Tokens and keys are redacted, but names of phones and calls stay: check the file, then drag it here."
