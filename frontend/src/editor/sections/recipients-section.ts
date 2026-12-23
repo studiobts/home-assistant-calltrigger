@@ -3,6 +3,7 @@
 import { html } from "lit";
 import { form, type FormData } from "../../components/form";
 import { BROADCAST_PRO_NOTE, ESCALATION_PRO_NOTE } from "../../plans";
+import { recipientsWarning, withoutLostDevices } from "../recipients.ts";
 import { SectionBase } from "../section-base";
 
 const LABELS = {
@@ -107,7 +108,17 @@ export class CbRecipientsSection extends SectionBase {
       escalation_user_ids: escalation?.targets.user_ids ?? [],
       escalation_timeout: escalation?.timeout,
     };
+    const warning = recipientsWarning(this.definition, this.devices);
+    const cleaned = withoutLostDevices(this.definition, this.devices);
     return html`
+      ${warning && this.deviceOptions.length
+        ? html`<p role="alert">
+            ${warning}
+            ${cleaned !== this.definition
+              ? html`<button @click=${() => this.patch(cleaned)}>Remove the missing phones</button>`
+              : ""}
+          </p>`
+        : ""}
       ${this.deviceOptions.length ? "" : html`<p class="hint">No phone paired yet: pair one from the Devices tab.</p>`}
       ${form(this.hass, schema, data, LABELS, (v) => this._onChange(v), HELPERS)}
     `;

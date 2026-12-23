@@ -70,8 +70,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: CallTriggerConfigEntry) 
         )
 
     triggers = TriggerManager(hass, on_trigger)
+    pairing = PairingCodes(hass, store)
     entry.runtime_data = CallTriggerData(
-        store, relay, devices, calls, triggers, PairingCodes(hass, store), history
+        store, relay, devices, calls, triggers, pairing, history
     )
 
     @callback
@@ -93,6 +94,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CallTriggerConfigEntry) 
     entry.async_on_unload(async_at_started(hass, update_triggers))
     entry.async_on_unload(store.async_add_listener(on_config_changed))
     entry.async_on_unload(history.async_start())
+    entry.async_on_unload(pairing.async_start())
     entry.async_on_unload(triggers.async_stop)
     entry.async_on_unload(calls.async_shutdown)
     entry.async_on_unload(devices.async_shutdown)
@@ -116,7 +118,9 @@ async def async_unload_entry(
 async def async_remove_entry(
     hass: HomeAssistant, entry: CallTriggerConfigEntry
 ) -> None:
-    """Delete the stored configuration when the integration is removed."""
+    """Delete the access of the phones and the stored configuration."""
     store = CallTriggerStore(hass)
+    await store.async_load()
+    await DeviceManager(hass, store, RelayClient(hass)).async_forget_all()
     await store.async_remove()
     await CallHistory(hass, store).async_remove()

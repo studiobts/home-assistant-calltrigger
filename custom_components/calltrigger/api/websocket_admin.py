@@ -112,7 +112,11 @@ def ws_devices_list(
     """Return every device, without secrets."""
     if data := _runtime(hass, connection, msg):
         connection.send_result(
-            msg["id"], [d.as_public_dict() for d in data.devices.devices.values()]
+            msg["id"],
+            [
+                d.as_public_dict() | {"has_access": data.devices.has_access(d)}
+                for d in data.devices.devices.values()
+            ],
         )
 
 

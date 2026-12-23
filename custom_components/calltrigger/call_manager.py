@@ -141,7 +141,8 @@ class CallManager:
     ) -> Call | None:
         """Start a call. Return None if the cooldown is still running.
 
-        ``only_device`` restricts the call to one device (test calls).
+        ``only_device`` restricts the call to one device (test calls), without
+        escalation: no other phone rings.
         ``triggered_at`` is when the trigger fired (ms, latency tracing);
         calls started otherwise count from now.
         """
@@ -159,12 +160,20 @@ class CallManager:
                 _LOGGER.debug("Call %s skipped: cooldown", definition_id)
                 return None
             self._last_start[definition_id] = now
+        else:
+            ring["escalation"] = None
 
         targets = (
             [only_device]
             if only_device
             else self._devices.resolve_targets(definition.get("targets"))
         )
+        if not any(device.relay_token for device in targets):
+            _LOGGER.warning(
+                "Call %s rings no phone: none of its recipients is paired and"
+                " can receive pushes",
+                definition_id,
+            )
         call = Call(
             id=secrets.token_hex(8),
             definition_id=definition_id,

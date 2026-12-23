@@ -70,7 +70,7 @@ export class CbSummarySection extends SectionBase {
     if (!device_ids.length && !user_ids.length) return "nobody";
     const devices = this.devices.filter((d) => device_ids.includes(d.id)).map((d) => d.name);
     const users = this.users.filter((u) => user_ids.includes(u.id)).map((u) => `all devices of ${u.name}`);
-    return [...devices, ...users].join(", ");
+    return [...devices, ...users].join(", ") || "nobody";
   }
 
   private _design(): string {

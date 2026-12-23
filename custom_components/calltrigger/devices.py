@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import instance_id
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.util import dt as dt_util
 
@@ -42,10 +44,25 @@ class DeviceManager:
         """Return every device, revoked ones included."""
         return self._store.devices
 
+    def has_access(self, device: Device) -> bool:
+        """Whether a device may still use this Home Assistant.
+
+        Its access also ends outside the panel: its token deleted from the
+        user profile, its user disabled or deleted.
+        """
+        if device.revoked:
+            return False
+        token = self._hass.auth.async_get_refresh_token(device.refresh_token_id)
+        return token is not None and token.user.is_active
+
     def get_active(self, device_id: str) -> Device | None:
-        """Return a device if it exists and is not revoked."""
+        """Return a device if it exists and still has access."""
         device = self._store.devices.get(device_id)
-        return None if device is None or device.revoked else device
+        return device if device and self.has_access(device) else None
+
+    def _active(self) -> list[Device]:
+        """Every device that still has access."""
+        return [d for d in self._store.devices.values() if self.has_access(d)]
 
     @callback
     def async_register(
@@ -139,6 +156,19 @@ class DeviceManager:
             self._async_remove_token(device.refresh_token_id)
         self._store.async_delete_device(device_id)
 
+    async def async_forget_all(self) -> None:
+        """Delete every pairing token and free the places of the phones at the
+        relay (integration removed): no phone keeps an access.
+        """
+        devices = list(self._store.devices.values())
+        tokens = self._store.pairing_tokens | {d.refresh_token_id for d in devices}
+        for token_id in tokens:
+            self._async_remove_token(token_id)
+        home_id = await instance_id.async_get(self._hass)
+        await asyncio.gather(
+            *(self._relay.async_release_slot(device, home_id) for device in devices)
+        )
+
     @callback
     def _async_remove_token(self, token_id: str) -> None:
         """Delete a pairing token (it closes the connections made with it)."""
@@ -152,9 +182,9 @@ class DeviceManager:
         ``all`` selects every active device; otherwise only the listed devices
         and the devices of the listed users ring.
         """
-        devices = [d for d in self._store.devices.values() if not d.revoked]
         if not targets:
             return []
+        devices = self._active()
         if targets.get("all"):
             return devices
         device_ids = set(targets.get("device_ids", []))
@@ -182,9 +212,8 @@ class DeviceManager:
         self._config_debouncer.async_schedule_call()
 
     async def _async_push_config_updated(self) -> None:
-        devices = [d for d in self._store.devices.values() if not d.revoked]
         await self._relay.async_push_many(
-            devices,
+            self._active(),
             PUSH_CONFIG_UPDATED,
             {"config_version": self._store.config_version},
             high_priority=False,

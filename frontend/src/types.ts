@@ -246,6 +246,8 @@ export interface Device {
   /** False when the phone could not register for push: it cannot ring. */
   push_ready: boolean;
   revoked: boolean;
+  /** False when revoked, or its token or user was deleted in Home Assistant: it does not ring. */
+  has_access: boolean;
   registered_at: string;
   last_seen: string;
 }
