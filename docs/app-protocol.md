@@ -4,6 +4,14 @@ Contract between the integration and the mobile app. The app talks to Home
 Assistant over its standard WebSocket API, authenticated with the token it
 received at pairing. All commands below are prefixed with `calltrigger/`.
 
+## Compatibility
+
+The app and the integration are updated independently, so any app version
+may talk to any integration version. The integration keeps accepting the
+commands and fields sent by every released app version and keeps answering
+in a form they understand; new fields are optional. The protocol version
+changes only for an incompatible change.
+
 ## Pairing
 
 Pairing is the only way in: the app scans the QR code of the panel (Devices,
