@@ -11,7 +11,21 @@ states) and quick actions (open the door, disarm the alarm, ...).
 The integration is hardware agnostic: it uses the entities, cameras and
 services already available in Home Assistant.
 
-The official guide, the app and all other information are on
+## Get the app
+
+The CallTrigger app is **available on Google Play** for Android phones and
+tablets. Install it on every phone that should ring.
+
+<p align="center">
+  <a href="https://play.google.com/store/apps/details?id=it.studiobts.calltrigger">
+    <img src="https://github.com/studiobts/home-assistant-calltrigger/blob/main/docs/images/google-play-badge.svg?raw=true" alt="Get it on Google Play" width="260">
+  </a>
+</p>
+
+The app is free to use, with optional [Pro features](#free-and-pro). An iOS
+version is not available yet.
+
+The official guide and all other information are on
 **[calltrigger.app](https://www.calltrigger.app)**.
 
 ## Installation
@@ -21,11 +35,36 @@ Requires Home Assistant 2026.3 or later.
 1. Add this repository to HACS as a custom repository (category: Integration).
 2. Install **CallTrigger** and restart Home Assistant.
 3. Settings → Devices & services → Add integration → **CallTrigger**.
-4. Open the **CallTrigger** panel in the sidebar (admins only).
+4. Install the **CallTrigger** app on the phone from
+   [Google Play](https://play.google.com/store/apps/details?id=it.studiobts.calltrigger).
+5. Open the **CallTrigger** panel in the sidebar (admins only), then
+   Devices → **Pair a new phone**, and scan the QR code with the app.
+6. In the Calls tab create a call and ring the phone with a test call.
 
 There is a single config entry and it has no options: everything is
-configured from the panel. Step-by-step instructions are in the guide on
-[calltrigger.app](https://www.calltrigger.app).
+configured from the panel. Step-by-step instructions, with screenshots, are in
+the [installation guide](https://www.calltrigger.app/setup).
+
+## Free and Pro
+
+The integration is the same for everyone: every feature can be configured in
+the panel, and the app applies the plan of each phone.
+
+| | Free | Pro |
+| --- | --- | --- |
+| Calls received | Unlimited | Unlimited |
+| Calls with their own design, per home | 5 (the others ring with a basic screen) | Unlimited |
+| Buttons, code and biometric confirmation | Yes | Yes |
+| Cameras | Still picture | Live stream |
+| Speech (text to speech) | No | Yes |
+| Escalation: ring if nobody answered | No | Yes |
+| Keep ringing after another phone answered | No | Yes |
+| Phones per home | 2 | Unlimited, when every phone of the home is Pro |
+| Homes per phone | 1 | Unlimited |
+
+Pro can be tried free for 15 days from the app, without a payment method: at
+the end the phone goes back to Free by itself. The Devices tab of the panel
+shows the plan of each phone.
 
 ## Panel
 
@@ -92,6 +131,22 @@ Texts, speeches, snapshots and filtered entity lists read their content
 when the call starts (data sources: snapshots arrive after the phones ring,
 so a slow camera never delays the call); buttons run their action. Both are
 created and removed with their blocks.
+
+A button can:
+
+| Button | What it does |
+| --- | --- |
+| Perform a Home Assistant action | runs one action, as a dashboard button does |
+| Start a Home Assistant script | starts a script you choose, for anything with more steps |
+| Take over | answers the call, so the other phones stop ringing (unless the call keeps ringing after an answer) |
+| Hang up | ends the call |
+| Call a phone number | opens the phone dialer with the number |
+| Open a web page | opens the address on the phone |
+
+Every button can ask for a confirmation, or for the fingerprint or screen
+unlock, before it runs. Actions and scripts can also ask for a code (for
+example the alarm PIN), and buttons run by Home Assistant can close the call
+afterwards.
 
 Forms use the Home Assistant form elements (`ha-form`, `ha-selector`).
 
@@ -185,7 +240,9 @@ the panel) on its recipients. `variables` are available to the templates and
 scripts of the call; `overrides.camera_entity` replaces the camera of its
 streams and snapshots for this call only. Conditions configured in the panel
 apply to panel triggers only: when an automation calls `trigger_call`, the
-automation decides.
+automation decides. The cooldown of the call still applies: a call started
+again before it ends is skipped, without an error. A call that does not exist
+or is disabled makes the action fail with an error.
 
 ```yaml
 action: calltrigger.trigger_call
@@ -218,13 +275,15 @@ someone answers, or send a notification when nobody does).
 | `calltrigger_call_answered` | a phone answers (`answered_by_name`: its Home Assistant user, or the phone name) |
 | `calltrigger_call_declined` | every phone that was ringing declined |
 | `calltrigger_call_missed` | nobody answered in time (after the escalation, if any) |
-| `calltrigger_call_ended` | the call is over, for any reason (`final_state` says which) |
-| `calltrigger_action_executed` | a button of the call screen was used (`action_id`) |
+| `calltrigger_call_ended` | the call is over, for any reason (`final_state`: `ended`, `declined`, `missed` or `cancelled`) |
+| `calltrigger_action_executed` | a button of the call screen was run by Home Assistant (`action_id`); not fired for the buttons that call a number or open a web page, handled by the phone |
 | `calltrigger_call_timing` | a phone reported the latency of a call (only with latency tracing, see below) |
 
 Every event carries `call_id` (the running call), `definition_id` (the call
-configured in the panel) and `state`; the events caused by a phone also carry
-its `device_id` and `user_id`.
+configured in the panel). All but `calltrigger_call_timing` carry `state`.
+`calltrigger_call_answered` and `calltrigger_action_executed` also carry the
+`device_id` and `user_id` of the phone; `calltrigger_call_timing` carries its
+`device_id` and the fields listed under "Latency tracing".
 
 ```yaml
 triggers:
