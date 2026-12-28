@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { newBackground, newBlock, prune } from "../src/designer/blocks.ts";
+import { BLOCKS, canAdd, newBackground, newBlock, prune } from "../src/designer/blocks.ts";
 import { clearBlock, emptyLayout, placeInNewRow, singlePage } from "../src/designer/model.ts";
 import type { CallDefinition } from "../src/types.ts";
 
@@ -67,4 +67,12 @@ test("a button on another page keeps its action", () => {
   d.actions = button.actions;
   d.screens.ringing.pages.push({ id: "right", portrait: placeInNewRow(emptyLayout(), "top", 0, button.element), landscape: null });
   assert.deepEqual(prune(d).actions[0].visible_in, ["ringing"]);
+});
+
+test("a speech can be added to the active call screen only, every other block to both", () => {
+  assert.equal(canAdd("tts", "ringing"), false);
+  assert.equal(canAdd("tts", "active"), true);
+  for (const { type } of BLOCKS.filter((b) => b.type !== "tts")) {
+    assert.ok(canAdd(type, "ringing") && canAdd(type, "active"), type);
+  }
 });

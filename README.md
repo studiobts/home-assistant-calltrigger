@@ -116,7 +116,8 @@ into the layers tree, or added with a click, and configured in their
 properties with the native Home Assistant fields. Each screen (ringing,
 active call) has three zones: top (under the call name), middle (centred in
 the free space) and bottom (above the answer buttons). A zone holds rows of
-1 to 4 columns; an empty column takes a dropped block. Landscape is automatic
+1 to 4 columns; an empty column takes a dropped block. Speech is only for the
+active call screen: it is read aloud once the call is answered. Landscape is automatic
 (the background full screen, the zones beside it) unless it is customised.
 Every change can be undone (Ctrl+Z, Ctrl+Shift+Z).
 
