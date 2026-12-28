@@ -16,7 +16,7 @@ import type {
   ScreenName,
   Zone,
 } from "../types";
-import { BACKGROUND_TYPES, BLOCKS, actionOf, blockInfo, newBackground, newBlock, prune } from "./blocks.ts";
+import { BACKGROUND_TYPES, BLOCKS, SPEECH_RINGING_NOTE, actionOf, blockInfo, canAdd, newBackground, newBlock, prune } from "./blocks.ts";
 import type { PhoneModel } from "./devices/devices.ts";
 import {
   MAX_COLUMNS,
@@ -542,7 +542,7 @@ export class CbDesigner extends LitElement {
           <h3>Blocks</h3>
           <p class="hint">Drag a block into the phone or into Layers, or click it to add it.</p>
           <div class="blocks">
-            ${BLOCKS.map(
+            ${BLOCKS.filter((b) => canAdd(b.type, this._screen)).map(
               (b) => html`<button class="pblock" draggable="true" data-new=${b.type}><ha-icon icon=${b.icon}></ha-icon>${b.label}</button>`,
             )}
             <button class="pblock" draggable="true" data-new="background"><ha-icon icon="mdi:image-area"></ha-icon>Background</button>
@@ -656,6 +656,7 @@ export class CbDesigner extends LitElement {
       const place = findRow(layout, sel.id);
       if (!place) return html``;
       const used = place.row.columns.filter((c) => c).length;
+      const canDuplicate = place.row.columns.every((c) => !c || canAdd(c.type, this._screen));
       const schema = [
         { name: "zone", selector: { select: { mode: "dropdown", options: ZONES.map((z) => ({ value: z, label: ZONE_LABELS[z] })) } } },
         {
@@ -691,7 +692,7 @@ export class CbDesigner extends LitElement {
         <div class="acts">
           <button @click=${() => this._rowAction("up", place.row.id)}>Move up</button>
           <button @click=${() => this._rowAction("down", place.row.id)}>Move down</button>
-          <button @click=${() => this._rowAction("duplicate", place.row.id)}>Duplicate</button>
+          <button ?disabled=${!canDuplicate} @click=${() => this._rowAction("duplicate", place.row.id)}>Duplicate</button>
           <button class="danger" @click=${() => this._rowAction("delete", place.row.id)}>Delete row</button>
         </div>`;
     }
@@ -702,9 +703,12 @@ export class CbDesigner extends LitElement {
     }
     const element = place.element;
     const f = blockForm(this.definition, element, this._putElement);
+    // Only a speech saved on the ringing screen by an earlier version.
+    const addable = canAdd(element.type, this._screen);
     const action = element.type === "button" ? actionOf(this.definition, element) : undefined;
     return html`
       <p class="hint"><b>${blockInfo(element.type).label}</b> · ${ZONE_LABELS[place.zone]} zone, row ${place.index + 1}, column ${place.column + 1}</p>
+      ${addable ? nothing : html`<p class="hint">${SPEECH_RINGING_NOTE}</p>`}
       ${form(this.hass, f.schema, f.data, f.labels, (v) => this._change(f.apply(v), `block:${element.id}`), f.helpers)}
       ${action?.kind === "perform"
         ? html`<h4>Action</h4>
@@ -745,7 +749,7 @@ export class CbDesigner extends LitElement {
         <button @click=${() => this._select("row", place.row.id)}>Row settings</button>
       </div>
       <div class="acts">
-        <button @click=${() => this._blockAction("duplicate")}>Duplicate</button>
+        <button ?disabled=${!addable} @click=${() => this._blockAction("duplicate")}>Duplicate</button>
         <button class="danger" @click=${() => this._blockAction("delete")}>Delete</button>
       </div>
     `;

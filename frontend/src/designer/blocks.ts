@@ -39,6 +39,16 @@ export const BLOCKS: readonly BlockInfo[] = [
 
 export const blockInfo = (type: ElementType): BlockInfo => BLOCKS.find((b) => b.type === type)!;
 
+/**
+ * Whether a block can be added to a screen. The app reads a speech aloud only
+ * once the call is answered; calls saved with one on the ringing screen stay
+ * valid, and the app shows its text there.
+ */
+export const canAdd = (type: ElementType, screen: ScreenName): boolean => !(type === "tts" && screen === "ringing");
+
+export const SPEECH_RINGING_NOTE =
+  "Speech is read aloud only after the call is answered: while ringing the phone just shows the text. Use a Text block here, and Speech on the active call screen.";
+
 export const BACKGROUND_TYPES: readonly (readonly [Background["type"], string])[] = [
   ["snapshot", "Snapshot"],
   ["stream", "Live stream"],
