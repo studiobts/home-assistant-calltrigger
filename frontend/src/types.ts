@@ -65,7 +65,6 @@ export interface Targets {
 export interface Ring {
   timeout?: number;
   cooldown?: number;
-  ringtone?: string;
   broadcast?: boolean;
   escalation?: { targets: Targets; timeout?: number } | null;
 }

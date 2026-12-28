@@ -44,7 +44,9 @@ RING_SCHEMA = vol.Schema(
         vol.Optional("cooldown", default=10): vol.All(
             vol.Coerce(int), vol.Range(min=0, max=3600)
         ),
-        vol.Optional("ringtone"): vol.Any(None, vol.All(str, vol.Length(max=255))),
+        # Free text of the panel up to 0.16, never used by the app: calls saved
+        # with it stay valid and lose it at the next save.
+        vol.Remove("ringtone"): object,
         vol.Optional("broadcast", default=False): bool,
         vol.Optional("escalation", default=None): vol.Any(
             None,

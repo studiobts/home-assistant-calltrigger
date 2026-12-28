@@ -12,7 +12,6 @@ const LABELS = {
   user_ids: "Users (all their devices)",
   timeout: "Ring timeout",
   cooldown: "Cooldown",
-  ringtone: "Ringtone",
   broadcast: "Keep ringing on the other devices after an answer",
   escalation: "If nobody answers, call other recipients",
   escalation_device_ids: "Escalation devices",
@@ -23,7 +22,6 @@ const LABELS = {
 const HELPERS = {
   recipients: "Every paired device includes the phones paired later.",
   cooldown: "New triggers are ignored for this time after a call starts.",
-  ringtone: "Empty: the phone's default ringtone.",
   broadcast: BROADCAST_PRO_NOTE,
   escalation: ESCALATION_PRO_NOTE,
 };
@@ -41,7 +39,6 @@ export class CbRecipientsSection extends SectionBase {
         ...ring,
         timeout: v.timeout,
         cooldown: v.cooldown,
-        ringtone: v.ringtone || undefined,
         broadcast: v.broadcast ?? false,
         escalation: v.escalation
           ? {
@@ -84,7 +81,6 @@ export class CbRecipientsSection extends SectionBase {
           ]),
       { name: "timeout", required: true, selector: seconds(5, 600) },
       { name: "cooldown", required: true, selector: seconds(0, 3600) },
-      { name: "ringtone", selector: { text: {} } },
       { name: "broadcast", selector: { boolean: {} } },
       { name: "escalation", selector: { boolean: {} } },
       ...(escalation
@@ -101,7 +97,6 @@ export class CbRecipientsSection extends SectionBase {
       user_ids: targets.user_ids,
       timeout: ring.timeout,
       cooldown: ring.cooldown,
-      ringtone: ring.ringtone,
       broadcast: ring.broadcast ?? false,
       escalation: !!escalation,
       escalation_device_ids: escalation?.targets.device_ids ?? [],
