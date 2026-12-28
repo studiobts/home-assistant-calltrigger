@@ -4200,7 +4200,6 @@ var Jn = (e, t) => e.all ? [] : e.device_ids.filter((e) => !t.some((t) => t.id =
 	user_ids: "Users (all their devices)",
 	timeout: "Ring timeout",
 	cooldown: "Cooldown",
-	ringtone: "Ringtone",
 	broadcast: "Keep ringing on the other devices after an answer",
 	escalation: "If nobody answers, call other recipients",
 	escalation_device_ids: "Escalation devices",
@@ -4209,7 +4208,6 @@ var Jn = (e, t) => e.all ? [] : e.device_ids.filter((e) => !t.some((t) => t.id =
 }, $n = {
 	recipients: "Every paired device includes the phones paired later.",
 	cooldown: "New triggers are ignored for this time after a call starts.",
-	ringtone: "Empty: the phone's default ringtone.",
 	broadcast: rn,
 	escalation: an
 }, er = class extends X {
@@ -4225,7 +4223,6 @@ var Jn = (e, t) => e.all ? [] : e.device_ids.filter((e) => !t.some((t) => t.id =
 				...t,
 				timeout: e.timeout,
 				cooldown: e.cooldown,
-				ringtone: e.ringtone || void 0,
 				broadcast: e.broadcast ?? !1,
 				escalation: e.escalation ? {
 					targets: {
@@ -4285,10 +4282,6 @@ var Jn = (e, t) => e.all ? [] : e.device_ids.filter((e) => !t.some((t) => t.id =
 				selector: i(0, 3600)
 			},
 			{
-				name: "ringtone",
-				selector: { text: {} }
-			},
-			{
 				name: "broadcast",
 				selector: { boolean: {} }
 			},
@@ -4317,7 +4310,6 @@ var Jn = (e, t) => e.all ? [] : e.device_ids.filter((e) => !t.some((t) => t.id =
 			user_ids: e.user_ids,
 			timeout: t.timeout,
 			cooldown: t.cooldown,
-			ringtone: t.ringtone,
 			broadcast: t.broadcast ?? !1,
 			escalation: !!n,
 			escalation_device_ids: n?.targets.device_ids ?? [],

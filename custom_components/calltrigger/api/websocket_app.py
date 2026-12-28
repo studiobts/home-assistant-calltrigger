@@ -130,7 +130,6 @@ def _app_definition(definition: CallDefinition) -> dict[str, Any]:
         "priority": definition.get("priority", "normal"),
         "ring": {
             "timeout": ring.get("timeout"),
-            "ringtone": ring.get("ringtone"),
             "broadcast": ring.get("broadcast", False),
         },
         "data_sources": [

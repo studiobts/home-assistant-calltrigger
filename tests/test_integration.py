@@ -714,6 +714,27 @@ async def test_malformed_definitions_refused(
         assert response["error"]["code"] == "invalid_definition", change
 
 
+async def test_ringtone_of_older_versions_dropped(
+    hass: HomeAssistant, setup_integration, hass_ws_client
+) -> None:
+    """A call saved when the panel had a ringtone can still be saved."""
+    client = await hass_ws_client(hass)
+    await _register(client, DEVICE_A, new_key())
+    store = setup_integration.runtime_data.store
+    old = copy.deepcopy(DOORBELL)
+    old["ring"]["ringtone"] = "Radio Wave"
+    store.async_set_definition(old)
+
+    config = await _cmd(client, type=f"{DOMAIN}/get_config", device_id=DEVICE_A)
+    assert "ringtone" not in config["result"]["definitions"][0]["ring"]
+
+    response = await _cmd(client, type=f"{DOMAIN}/definitions/save", definition=old)
+    assert response["success"]
+    ring = store.definitions["front_door"]["ring"]
+    assert "ringtone" not in ring
+    assert ring["timeout"] == 30
+
+
 async def test_unload_cancels_calls_and_saves(
     hass: HomeAssistant, setup_integration, pushes, hass_ws_client, hass_storage
 ) -> None:
