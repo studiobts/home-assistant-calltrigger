@@ -1,0 +1,33 @@
+name: Feature request
+description: Suggest something new for the integration or the mobile app
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Do not include passwords, tokens or addresses of your Home Assistant.
+        Questo modulo si può compilare anche in italiano.
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to do?
+      description: Describe the situation or the problem, not only the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How should it work?
+      description: What you would like to see or be able to do.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: How do you do it today?
+      description: Optional. Any workaround, also with other apps.
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or examples
+      description: Optional. Drag the files here, after hiding personal data.

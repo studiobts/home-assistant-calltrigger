@@ -1,0 +1,33 @@
+name: Question or other
+description: Ask how to do something, or write about anything else
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Do not include passwords, tokens or addresses of your Home Assistant.
+        Questo modulo si può compilare anche in italiano.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What you want to do or to know. If it is about an action or an automation, paste its YAML without personal data.
+    validations:
+      required: true
+  - type: input
+    id: integration_version
+    attributes:
+      label: Integration version
+      description: Optional. Shown next to the title of the CallTrigger panel.
+      placeholder: "0.17.0"
+  - type: input
+    id: app_version
+    attributes:
+      label: App version
+      description: Optional. At the bottom of the Phone tab of the app.
+      placeholder: "0.2.0"
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Optional. Drag the files here, after hiding personal data.
