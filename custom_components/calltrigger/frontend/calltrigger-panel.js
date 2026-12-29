@@ -2894,7 +2894,7 @@ var tn = "Live stream is a Pro feature: Free phones show a still picture of the 
 		(t !== this._lastKey || r - this._lastAt > Dn) && (this._undo.push(JSON.stringify(this.definition)), this._undo.length > En && this._undo.shift(), this._redo = []), this._lastKey = t, this._lastAt = r, this._emit(vt(e)), n && (this._status = n);
 	}
 	_emit(e) {
-		this._history = [this._undo.length, this._redo.length], this.dispatchEvent(new CustomEvent("cb-definition-changed", {
+		this.definition = e, this._history = [this._undo.length, this._redo.length], this.dispatchEvent(new CustomEvent("cb-definition-changed", {
 			detail: e,
 			bubbles: !0,
 			composed: !0

@@ -199,6 +199,10 @@ export class CbDesigner extends LitElement {
   }
 
   private _emit(definition: CallDefinition): void {
+    // Now, not when the parent passes it back: `_history` may render first, and
+    // the old values would reach the Home Assistant code editor, which reports
+    // them as a change. The two values would then replace each other forever.
+    this.definition = definition;
     this._history = [this._undo.length, this._redo.length];
     this.dispatchEvent(new CustomEvent("cb-definition-changed", { detail: definition, bubbles: true, composed: true }));
   }
