@@ -28,9 +28,13 @@ only at home or through a VPN). The app exchanges the code:
 "CallTrigger: <name> (<date>)", revocable in the user's profile. A wrong or
 expired code answers 401 and counts as a failed login (IP ban, if enabled).
 The admin command `calltrigger/pairing/create` `{user_id, internal?}`
-returns `{url, link, expires_at}`; it fails with `no_external_url` when Home
+returns `{url, code, link, expires_at}`; it fails with `no_external_url` when Home
 Assistant has no external address (or Home Assistant Cloud), and with
 `no_internal_url` when `internal` is set and there is no local address.
+The panel follows the outcome with the admin command
+`calltrigger/pairing/subscribe`: an event `{completed: {<code>: <device_id>}}`
+at once and every time a phone registers with the token of a new pairing. A
+code exchanged by a phone that has not registered yet is not in it.
 
 The integration keeps the ids of the tokens it created. Every app command
 (`get_home`, `register_device` and the device commands) is refused with

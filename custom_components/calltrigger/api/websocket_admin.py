@@ -299,10 +299,38 @@ async def ws_pairing_create(
         msg["id"],
         {
             "url": url,
+            "code": code,
             "expires_at": expires_at,
             "link": f"{PAIR_LINK}?{urlencode({'url': url, 'code': code})}",
         },
     )
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/pairing/subscribe"})
+@websocket_api.require_admin
+@callback
+def ws_pairing_subscribe(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Send the completed pairings now and whenever a phone completes one.
+
+    The first message covers what happened while the panel was disconnected,
+    e.g. in the background while the app was pairing on the same phone.
+    """
+    if not (data := _runtime(hass, connection, msg)):
+        return
+
+    @callback
+    def forward() -> None:
+        connection.send_message(
+            websocket_api.event_message(
+                msg["id"], {"completed": data.pairing.async_completed()}
+            )
+        )
+
+    connection.subscriptions[msg["id"]] = data.pairing.async_listen(forward)
+    connection.send_result(msg["id"])
+    forward()
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/settings/get"})
@@ -404,4 +432,5 @@ ADMIN_COMMANDS = (
     ws_favorites_get,
     ws_favorites_save,
     ws_pairing_create,
+    ws_pairing_subscribe,
 )

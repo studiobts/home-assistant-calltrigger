@@ -17,6 +17,7 @@ export class CbDevicesView extends LitElement {
     devices: { attribute: false },
     users: { attribute: false },
     definitions: { attribute: false },
+    pairings: { attribute: false },
     _renaming: { state: true },
     _name: { state: true },
   };
@@ -25,6 +26,7 @@ export class CbDevicesView extends LitElement {
   declare devices: Device[];
   declare users: HaUser[];
   declare definitions: CallDefinition[];
+  declare pairings: Record<string, string>;
   /** Device whose rename form is open. */
   declare _renaming: string | undefined;
   declare _name: string | undefined;
@@ -88,7 +90,7 @@ export class CbDevicesView extends LitElement {
           Phones appear here once paired: with the QR code below, or by logging in to this Home
           Assistant from the CallTrigger app.
         </p>
-        <cb-pairing-card .hass=${this.hass} .users=${this.users}></cb-pairing-card>
+        <cb-pairing-card .hass=${this.hass} .users=${this.users} .devices=${this.devices} .pairings=${this.pairings}></cb-pairing-card>
         ${this.devices.length === 0
           ? html`<div class="card muted">No devices paired yet.</div>`
           : this.devices.map(

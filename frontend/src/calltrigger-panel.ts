@@ -35,6 +35,7 @@ export class CallTriggerPanel extends LitElement {
     _definitions: { state: true },
     _devices: { state: true },
     _users: { state: true },
+    _pairings: { state: true },
     _error: { state: true },
   };
 
@@ -48,9 +49,12 @@ export class CallTriggerPanel extends LitElement {
   declare _definitions: CallDefinition[];
   declare _devices: Device[];
   declare _users: HaUser[];
+  /** Device paired with each recently used pairing code. */
+  declare _pairings: Record<string, string>;
   declare _error: string | undefined;
 
   private _loaded = false;
+  private _unsubscribe?: Promise<() => void>;
 
   constructor() {
     super();
@@ -59,6 +63,35 @@ export class CallTriggerPanel extends LitElement {
     this._definitions = [];
     this._devices = [];
     this._users = [];
+    this._pairings = {};
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    // Home Assistant keeps the panel for a while and attaches it again.
+    if (this._loaded) this._subscribe();
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    void this._unsubscribe?.then((unsubscribe) => unsubscribe()).catch(() => undefined);
+    this._unsubscribe = undefined;
+  }
+
+  /** Show a phone as soon as it is paired. Also called back after a reconnection. */
+  private _subscribe(): void {
+    this._unsubscribe = api.subscribePairings(this.hass, (completed) => void this._paired(completed));
+    this._unsubscribe.catch((err) => console.warn("CallTrigger: pairings not followed", err));
+  }
+
+  private async _paired(completed: Record<string, string>): Promise<void> {
+    try {
+      // Only the devices: a call may be open in the editor.
+      this._devices = await api.listDevices(this.hass);
+      this._pairings = completed;
+    } catch (err) {
+      this._error = (err as { message?: string }).message ?? String(err);
+    }
   }
 
   protected override updated(): void {
@@ -70,6 +103,7 @@ export class CallTriggerPanel extends LitElement {
       // Assistant loads only inside Settings.
       void this.hass.loadFragmentTranslation("config");
       void this._load();
+      this._subscribe();
     }
   }
 
@@ -153,6 +187,7 @@ export class CallTriggerPanel extends LitElement {
           .devices=${this._devices}
           .users=${this._users}
           .definitions=${this._definitions}
+          .pairings=${this._pairings}
         ></cb-devices-view>`;
       case "history":
         return html`<cb-history-view .hass=${this.hass} .devices=${this._devices}></cb-history-view>`;

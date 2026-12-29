@@ -7,10 +7,11 @@ import { LitElement, css, html, nothing } from "lit";
 import { api } from "../api";
 import { form, selector } from "../components/form";
 import { sharedStyles } from "../styles";
-import type { HaUser, HomeAssistant } from "../types";
+import type { Device, HaUser, HomeAssistant } from "../types";
 
 interface Pairing {
   url: string;
+  code: string;
   link: string;
   expires_at: number;
 }
@@ -19,6 +20,8 @@ export class CbPairingCard extends LitElement {
   static override properties = {
     hass: { attribute: false },
     users: { attribute: false },
+    devices: { attribute: false },
+    pairings: { attribute: false },
     _open: { state: true },
     _userId: { state: true },
     _internal: { state: true },
@@ -31,6 +34,9 @@ export class CbPairingCard extends LitElement {
 
   declare hass: HomeAssistant;
   declare users: HaUser[];
+  declare devices: Device[];
+  /** Device paired with each recently used code. */
+  declare pairings: Record<string, string>;
   declare _open: boolean;
   declare _userId: string | undefined;
   declare _internal: boolean;
@@ -91,7 +97,19 @@ export class CbPairingCard extends LitElement {
     this._copied = true;
   }
 
+  private _renderPaired(device: Device) {
+    return html`
+      <p class="paired" role="status"><ha-icon icon="mdi:check-circle"></ha-icon>${device.name} paired</p>
+      <div class="row">
+        <button @click=${this._start}>Pair another phone</button>
+        <button class="primary" @click=${this._close}>Done</button>
+      </div>
+    `;
+  }
+
   private _renderQr(pairing: Pairing) {
+    const paired = this.devices.find((device) => device.id === this.pairings[pairing.code]);
+    if (paired) return this._renderPaired(paired);
     const left = Math.max(0, Math.round(pairing.expires_at - this._now / 1000));
     if (!left) {
       return html`<p class="muted" role="status">The code has expired.</p>
@@ -167,6 +185,16 @@ export class CbPairingCard extends LitElement {
         background: #fff;
         border-radius: 12px;
         align-self: center;
+      }
+      .paired {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        font-weight: 500;
+      }
+      .paired ha-icon {
+        color: var(--success-color, #43a047);
       }
       .error {
         color: var(--error-color);

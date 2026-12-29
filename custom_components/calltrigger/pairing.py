@@ -9,6 +9,9 @@ of the tokens created here. Codes are random, valid
 for ``PAIRING_CODE_TTL`` and used once, and only kept in memory: the QR is
 worthless after it has been used or has expired.
 
+The panel follows the pairings (``async_listen``) to show a phone as soon as
+it has registered.
+
 A token no phone registers with is deleted: its pairing was not completed, and
 it would be an access the panel does not show.
 """
@@ -45,6 +48,16 @@ class PairingCode:
     expires_at: float
 
 
+@dataclass
+class UsedCode:
+    """A code already exchanged, kept for a while to tell the panel its outcome."""
+
+    code: str
+    expires_at: float
+    # Set once the phone has registered: only then the pairing is complete.
+    device_id: str | None = None
+
+
 class PairingCodes:
     """One-time codes, in memory."""
 
@@ -53,6 +66,9 @@ class PairingCodes:
         self._hass = hass
         self._store = store
         self._codes: dict[str, PairingCode] = {}
+        # By id of the refresh token the code was exchanged for.
+        self._used: dict[str, UsedCode] = {}
+        self._listeners: list[Callable[[], None]] = []
 
     @callback
     def async_start(self) -> Callable[[], None]:
@@ -109,9 +125,36 @@ class PairingCodes:
             access_token_expiration=TOKEN_LIFETIME,
         )
         self._store.async_add_pairing_token(refresh_token.id)
+        self._used[refresh_token.id] = UsedCode(
+            code, time.time() + REGISTRATION_TIMEOUT.total_seconds()
+        )
         return self._hass.auth.async_create_access_token(refresh_token)
+
+    @callback
+    def async_device_registered(self, token_id: str, device_id: str) -> None:
+        """Complete the pairing of ``token_id``; later registrations change nothing."""
+        used = self._used.get(token_id)
+        if used is None or used.device_id is not None:
+            return
+        used.device_id = device_id
+        for listener in list(self._listeners):
+            listener()
+
+    @callback
+    def async_completed(self) -> dict[str, str]:
+        """Return the device paired with each recently used code."""
+        self._drop_expired()
+        return {u.code: u.device_id for u in self._used.values() if u.device_id}
+
+    @callback
+    def async_listen(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Call ``listener`` whenever a pairing is completed."""
+        self._listeners.append(listener)
+        return lambda: self._listeners.remove(listener)
 
     def _drop_expired(self) -> None:
         now = time.time()
         for code in [c for c, p in self._codes.items() if p.expires_at <= now]:
             del self._codes[code]
+        for token_id in [t for t, u in self._used.items() if u.expires_at <= now]:
+            del self._used[token_id]

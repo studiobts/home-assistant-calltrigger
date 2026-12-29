@@ -549,6 +549,7 @@ var D = "calltrigger", O = {
 		user_id: t,
 		internal: n
 	}),
+	subscribePairings: (e, t) => e.connection.subscribeMessage((e) => t(e.completed), { type: `${D}/pairing/subscribe` }),
 	listUsers: async (e) => (await e.callWS({ type: "config/auth/list" })).filter((e) => !e.system_generated && e.is_active)
 }, ze = (e) => e.map(([e, t]) => ({
 	value: e,
@@ -5290,6 +5291,8 @@ var Cr = class extends E {
 		this.properties = {
 			hass: { attribute: !1 },
 			users: { attribute: !1 },
+			devices: { attribute: !1 },
+			pairings: { attribute: !1 },
 			_open: { state: !0 },
 			_userId: { state: !0 },
 			_internal: { state: !0 },
@@ -5327,9 +5330,20 @@ var Cr = class extends E {
 	async _copy(e) {
 		await navigator.clipboard.writeText(e), this._copied = !0;
 	}
+	_renderPaired(e) {
+		return x`
+      <p class="paired" role="status"><ha-icon icon="mdi:check-circle"></ha-icon>${e.name} paired</p>
+      <div class="row">
+        <button @click=${this._start}>Pair another phone</button>
+        <button class="primary" @click=${this._close}>Done</button>
+      </div>
+    `;
+	}
 	_renderQr(e) {
-		let t = Math.max(0, Math.round(e.expires_at - this._now / 1e3));
-		return t ? x`
+		let t = this.devices.find((t) => t.id === this.pairings[e.code]);
+		if (t) return this._renderPaired(t);
+		let n = Math.max(0, Math.round(e.expires_at - this._now / 1e3));
+		return n ? x`
       <div class="qr">${A(this.hass, { qr_code: {
 			data: e.link,
 			scale: 6,
@@ -5337,7 +5351,7 @@ var Cr = class extends E {
 		} }, void 0, () => void 0)}</div>
       <p class="muted">
         Open CallTrigger on the phone and choose "Scan the QR code". The code works once, for
-        ${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")} more. Home Assistant address:
+        ${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")} more. Home Assistant address:
         ${e.url}
       </p>
       <p class="muted">On the phone to pair, open the link instead.</p>
@@ -5406,6 +5420,16 @@ var Cr = class extends E {
         border-radius: 12px;
         align-self: center;
       }
+      .paired {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        font-weight: 500;
+      }
+      .paired ha-icon {
+        color: var(--success-color, #43a047);
+      }
       .error {
         color: var(--error-color);
       }
@@ -5435,6 +5459,7 @@ var wr = class extends E {
 			devices: { attribute: !1 },
 			users: { attribute: !1 },
 			definitions: { attribute: !1 },
+			pairings: { attribute: !1 },
 			_renaming: { state: !0 },
 			_name: { state: !0 }
 		};
@@ -5482,7 +5507,7 @@ var wr = class extends E {
           Phones appear here once paired: with the QR code below, or by logging in to this Home
           Assistant from the CallTrigger app.
         </p>
-        <cb-pairing-card .hass=${this.hass} .users=${this.users}></cb-pairing-card>
+        <cb-pairing-card .hass=${this.hass} .users=${this.users} .devices=${this.devices} .pairings=${this.pairings}></cb-pairing-card>
         ${this.devices.length === 0 ? x`<div class="card muted">No devices paired yet.</div>` : this.devices.map((e) => x`
                 <div class="card device ${e.revoked ? "revoked" : ""}">
                   <ha-icon icon=${e.platform === "ios" ? "mdi:apple-ios" : "mdi:android"}></ha-icon>
@@ -6014,14 +6039,31 @@ var Ur = [
 			_definitions: { state: !0 },
 			_devices: { state: !0 },
 			_users: { state: !0 },
+			_pairings: { state: !0 },
 			_error: { state: !0 }
 		};
 	}
 	constructor() {
-		super(), this._loaded = !1, this._tab = "calls", this._isNew = !1, this._definitions = [], this._devices = [], this._users = [];
+		super(), this._loaded = !1, this._tab = "calls", this._isNew = !1, this._definitions = [], this._devices = [], this._users = [], this._pairings = {};
+	}
+	connectedCallback() {
+		super.connectedCallback(), this._loaded && this._subscribe();
+	}
+	disconnectedCallback() {
+		super.disconnectedCallback(), this._unsubscribe?.then((e) => e()).catch(() => void 0), this._unsubscribe = void 0;
+	}
+	_subscribe() {
+		this._unsubscribe = O.subscribePairings(this.hass, (e) => void this._paired(e)), this._unsubscribe.catch((e) => console.warn("CallTrigger: pairings not followed", e));
+	}
+	async _paired(e) {
+		try {
+			this._devices = await O.listDevices(this.hass), this._pairings = e;
+		} catch (e) {
+			this._error = e.message ?? String(e);
+		}
 	}
 	updated() {
-		this.hass && !this._loaded && (this._loaded = !0, this.hass.loadFragmentTranslation("config"), this._load());
+		this.hass && !this._loaded && (this._loaded = !0, this.hass.loadFragmentTranslation("config"), this._load(), this._subscribe());
 	}
 	async _load() {
 		try {
@@ -6088,6 +6130,7 @@ var Ur = [
           .devices=${this._devices}
           .users=${this._users}
           .definitions=${this._definitions}
+          .pairings=${this._pairings}
         ></cb-devices-view>`;
 			case "history": return x`<cb-history-view .hass=${this.hass} .devices=${this._devices}></cb-history-view>`;
 			case "settings": return x`<cb-settings-view .hass=${this.hass}></cb-settings-view>`;
