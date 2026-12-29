@@ -7,6 +7,22 @@ body:
       value: |
         This issue is public. Do not include passwords, tokens, addresses of your Home Assistant or the support code of the app.
         Questo modulo si può compilare anche in italiano.
+  - type: dropdown
+    id: area
+    attributes:
+      label: What is not working?
+      description: Choose the closest one. You do not need to know whether the app or the integration causes it.
+      options:
+        - Installation or CallTrigger panel
+        - Pairing a phone
+        - The phone does not ring
+        - Ringtone or call screen
+        - Camera video
+        - Buttons and actions
+        - Pro subscription
+        - Something else
+    validations:
+      required: true
   - type: textarea
     id: what_happened
     attributes:
@@ -18,6 +34,7 @@ body:
     id: reproduce
     attributes:
       label: How to reproduce it
+      description: If it is about a call, say whether the phone was locked or in use.
       placeholder: |
         1. ...
         2. ...
@@ -28,7 +45,7 @@ body:
     attributes:
       label: Integration version
       description: Shown next to the title of the CallTrigger panel.
-      placeholder: "0.15.0"
+      placeholder: "0.17.0"
     validations:
       required: true
   - type: input
@@ -39,14 +56,46 @@ body:
       placeholder: "2026.12.0"
     validations:
       required: true
-  # The app fills this field by its id: src/support/contact.ts in app-calltrigger.
-  - type: textarea
-    id: app_details
+  # The mobile app can fill these fields by their ids: do not rename them.
+  - type: input
+    id: app_version
     attributes:
-      label: App and phone
-      description: Filled in when you open this form from the Support tab of the app. Otherwise write the app version, the phone model and its Android version.
+      label: App version
+      description: At the bottom of the Phone tab of the app. Write "not installed" if you do not have the app.
+      placeholder: "0.2.0"
+    validations:
+      required: true
+  - type: input
+    id: phone_model
+    attributes:
+      label: Phone brand and model
+      placeholder: "Samsung Galaxy S25 Ultra"
+    validations:
+      required: true
+  - type: input
+    id: android_version
+    attributes:
+      label: Android version
+      description: Optional. In the settings of the phone, About phone.
+      placeholder: "16"
+  - type: dropdown
+    id: connection
+    attributes:
+      label: How does the phone reach Home Assistant?
+      description: Optional. Useful above all for pairing and video problems.
+      options:
+        - Local network
+        - External URL
+        - Nabu Casa (Home Assistant Cloud)
+        - VPN
+        - I don't know
   - type: textarea
     id: diagnostics
     attributes:
       label: Diagnostics
-      description: "In Home Assistant: Settings, Devices & services, CallTrigger, Download diagnostics. Tokens and keys are redacted, but names of phones and calls stay: check the file, then drag it here."
+      description: "Optional, but it often helps to find the cause sooner. In Home Assistant: Settings, Devices & services, CallTrigger, Download diagnostics. Tokens and keys are redacted, but names of phones and calls stay: check the file, then drag it here."
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or video
+      description: Optional. Drag the files here, after hiding personal data.
