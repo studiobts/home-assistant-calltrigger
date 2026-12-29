@@ -4207,7 +4207,14 @@ var Xn = (e, t) => e.all ? [] : e.device_ids.filter((e) => !t.some((t) => t.id =
 			}
 		}
 	};
-}, er = {
+}, er = (e, t) => {
+	let n = (e) => JSON.stringify(e && [
+		e.all,
+		[...e.device_ids].sort(),
+		[...e.user_ids].sort()
+	]);
+	return n(e) === n(t);
+}, tr = (e, t, n) => er(e.targets, t.targets) && er(e.ring.escalation?.targets, t.ring.escalation?.targets) ? t : $n(t, n), nr = {
 	recipients: "Recipients",
 	device_ids: "Devices",
 	user_ids: "Users (all their devices)",
@@ -4219,16 +4226,16 @@ var Xn = (e, t) => e.all ? [] : e.device_ids.filter((e) => !t.some((t) => t.id =
 	escalation_device_ids: "Escalation devices",
 	escalation_user_ids: "Escalation users",
 	escalation_timeout: "Escalation ring timeout"
-}, tr = {
+}, rr = {
 	recipients: "Every paired device includes the phones paired later.",
 	cooldown: "New triggers are ignored for this time after a call starts.",
 	audio_output: `Speech and camera audio. Headphones and Bluetooth come first, and each phone can choose another output in the app. Older app versions use the loudspeaker. ${rn}`,
 	broadcast: an,
 	escalation: on
-}, nr = class extends X {
+}, ir = class extends X {
 	_onChange(e) {
-		let t = this.definition.ring;
-		this.patch({
+		let t = this.definition.ring, n = {
+			...this.definition,
 			targets: {
 				all: e.recipients === void 0 ? void 0 : e.recipients === "all",
 				device_ids: e.device_ids ?? [],
@@ -4252,7 +4259,8 @@ var Xn = (e, t) => e.all ? [] : e.device_ids.filter((e) => !t.some((t) => t.id =
 				...this.definition.options,
 				audio_output: e.audio_output
 			}
-		});
+		};
+		this.patch(tr(this.definition, n, this.devices));
 	}
 	render() {
 		let { targets: e, ring: t } = this.definition, n = t.escalation, r = (e) => ({ select: {
@@ -4350,13 +4358,13 @@ var Xn = (e, t) => e.all ? [] : e.device_ids.filter((e) => !t.some((t) => t.id =
             ${c === this.definition ? "" : x`<button @click=${() => this.patch(c)}>Remove the missing phones</button>`}
           </p>` : ""}
       ${this.deviceOptions.length ? "" : x`<p class="hint">No phone paired yet: pair one from the Devices tab.</p>`}
-      ${k(this.hass, a, o, er, (e) => this._onChange(e), tr)}
+      ${k(this.hass, a, o, nr, (e) => this._onChange(e), rr)}
     `;
 	}
 };
-customElements.define("cb-recipients-section", nr);
+customElements.define("cb-recipients-section", ir);
 // src/editor/sections/summary-section.ts
-var rr = (e) => e.kind === "snapshot" ? `picture of ${e.entity_id || "a camera"}` : e.kind === "template" ? `template ${e.template}` : `entities in state ${e.state}`, ir = class extends X {
+var ar = (e) => e.kind === "snapshot" ? `picture of ${e.entity_id || "a camera"}` : e.kind === "template" ? `template ${e.template}` : `entities in state ${e.state}`, or = class extends X {
 	static {
 		this.properties = {
 			...X.properties,
@@ -4442,7 +4450,7 @@ var rr = (e) => e.kind === "snapshot" ? `picture of ${e.entity_id || "a camera"}
 			[
 				"design",
 				"Data read when the call starts",
-				e.data_sources.length ? e.data_sources.map(rr) : ["None"]
+				e.data_sources.length ? e.data_sources.map(ar) : ["None"]
 			]
 		], r = Object.entries(this.problems ?? {}).flatMap(([e, t]) => (t ?? []).map((t) => [e, t]));
 		return x`
@@ -4584,9 +4592,9 @@ var rr = (e) => e.kind === "snapshot" ? `picture of ${e.entity_id || "a camera"}
 		];
 	}
 };
-customElements.define("cb-summary-section", ir);
+customElements.define("cb-summary-section", or);
 // src/editor/sections/type-section.ts
-var ar = class extends X {
+var sr = class extends X {
 	static {
 		this.properties = {
 			...X.properties,
@@ -4649,12 +4657,12 @@ var ar = class extends X {
     `];
 	}
 };
-customElements.define("cb-type-section", ar);
+customElements.define("cb-type-section", sr);
 // src/editor/validation.ts
-var or = /^[a-z0-9_]+$/, sr = /^\+?[0-9 ()-]{2,20}$/, cr = async (e, t) => e.callWS({
+var cr = /^[a-z0-9_]+$/, lr = /^\+?[0-9 ()-]{2,20}$/, ur = async (e, t) => e.callWS({
 	type: "validate_config",
 	...t
-}), lr = (e, t) => new Promise((n) => {
+}), dr = (e, t) => new Promise((n) => {
 	let r, i = !1, a = (e) => {
 		i || (i = !0, r?.(), n(e));
 	};
@@ -4664,19 +4672,19 @@ var or = /^[a-z0-9_]+$/, sr = /^\+?[0-9 ()-]{2,20}$/, cr = async (e, t) => e.cal
 		report_errors: !0,
 		timeout: 3
 	}).then((e) => i ? e() : r = e).catch((e) => a(e.message ?? String(e)));
-}), ur = (e, t, n) => [
+}), fr = (e, t, n) => [
 	...e.name.trim() ? [] : ["Enter a name."],
-	...or.test(e.id) ? [] : ["The id may only contain lowercase letters, digits and _."],
+	...cr.test(e.id) ? [] : ["The id may only contain lowercase letters, digits and _."],
 	...n && t.some((t) => t.id === e.id) ? [`The id "${e.id}" is already used.`] : []
-], dr = async (e, t) => {
+], pr = async (e, t) => {
 	if (t.options.automation_only) return [];
 	if (!t.triggers.length) return ["Add at least one trigger, or choose \"Start this call only from automations\"."];
-	let n = await cr(e, {
+	let n = await ur(e, {
 		triggers: t.triggers,
 		conditions: t.conditions
 	});
 	return Object.entries(n).filter(([, e]) => !e.valid).map(([e, t]) => `${e === "triggers" ? "Triggers" : "Conditions"}: ${t.error}`);
-}, fr = (e) => {
+}, mr = (e) => {
 	let { ring: t, targets: n } = e, r = t.escalation;
 	return [
 		...n.all === void 0 ? ["Choose the recipients: every paired device or chosen devices and users."] : [],
@@ -4685,7 +4693,7 @@ var or = /^[a-z0-9_]+$/, sr = /^\+?[0-9 ()-]{2,20}$/, cr = async (e, t) => e.cal
 		...t.cooldown === void 0 || t.cooldown < 0 ? ["Set the cooldown (0 for none)."] : [],
 		...r && !r.targets.device_ids.length && !r.targets.user_ids.length ? ["Choose the devices or users of the escalation."] : []
 	];
-}, pr = (e, t) => {
+}, hr = (e, t) => {
 	let n = z(t, e);
 	switch (e.type) {
 		case "stream": return e.camera_entity ? null : "choose the camera";
@@ -4698,47 +4706,47 @@ var or = /^[a-z0-9_]+$/, sr = /^\+?[0-9 ()-]{2,20}$/, cr = async (e, t) => e.cal
 		case "countdown": return (e.seconds ?? 0) > 0 ? null : "enter the seconds";
 		case "button": {
 			let n = B(t, e);
-			return n?.label.trim() ? n.kind === "perform" && !n.perform?.perform_action ? "choose the action" : n.kind === "script" && !n.script ? "choose the script" : n.kind === "tel" && !sr.test(n.target ?? "") ? "enter a valid phone number" : n.kind === "url" && !/^https?:\/\/\S+$/.test(n.target ?? "") ? "enter an address starting with http:// or https://" : null : "enter the label";
+			return n?.label.trim() ? n.kind === "perform" && !n.perform?.perform_action ? "choose the action" : n.kind === "script" && !n.script ? "choose the script" : n.kind === "tel" && !lr.test(n.target ?? "") ? "enter a valid phone number" : n.kind === "url" && !/^https?:\/\/\S+$/.test(n.target ?? "") ? "enter an address starting with http:// or https://" : null : "enter the label";
 		}
 		default: return null;
 	}
-}, mr = async (e, t) => {
+}, gr = async (e, t) => {
 	let n = [];
 	for (let [e, r] of [["ringing", "Ringing"], ["active", "Active call"]]) {
 		let { pages: i } = t.screens[e];
 		for (let a of gt(t.screens[e])) {
-			let e = i.findIndex((e) => e.portrait === a || e.landscape === a), o = `${r}${i.length > 1 ? `, page ${e + 1}` : ""}${a === i[e].landscape ? " (landscape)" : ""}`, s = a.background ? pr(a.background, t) : null;
+			let e = i.findIndex((e) => e.portrait === a || e.landscape === a), o = `${r}${i.length > 1 ? `, page ${e + 1}` : ""}${a === i[e].landscape ? " (landscape)" : ""}`, s = a.background ? hr(a.background, t) : null;
 			s && n.push(`${o}, background: ${s}.`);
 			for (let e of j) a.zones[e].forEach((r, i) => r.columns.forEach((r) => {
-				let a = r && pr(r, t);
+				let a = r && hr(r, t);
 				a && n.push(`${o}, ${H[e].toLowerCase()} zone, row ${i + 1}, ${R(r.type).label}: ${a}.`);
 			}));
 		}
 	}
 	let r = t.data_sources.filter((e) => e.kind === "template" && e.template.trim());
-	(await Promise.all(r.map((t) => t.kind === "template" ? lr(e, t.template) : void 0))).forEach((e, t) => e && n.push(`Template "${r[t].kind === "template" ? r[t].template : ""}": ${e}`)), n.push(...hr(e, t).map((e) => `The script ${e} does not exist anymore.`));
+	(await Promise.all(r.map((t) => t.kind === "template" ? dr(e, t.template) : void 0))).forEach((e, t) => e && n.push(`Template "${r[t].kind === "template" ? r[t].template : ""}": ${e}`)), n.push(..._r(e, t).map((e) => `The script ${e} does not exist anymore.`));
 	for (let r of t.actions) {
 		let t = r.kind === "perform" ? r.perform?.perform_action : void 0, [i, a] = t?.split(".") ?? [];
 		t && !e.services[i]?.[a] && n.push(`The action ${t} of the button ${r.label} does not exist in Home Assistant.`);
 	}
 	return n;
-}, hr = (e, t) => t.actions.filter((t) => t.kind === "script" && t.script && !e.states[t.script]).map((e) => e.script), gr = async (e, t, n, r, i) => {
+}, _r = (e, t) => t.actions.filter((t) => t.kind === "script" && t.script && !e.states[t.script]).map((e) => e.script), vr = async (e, t, n, r, i) => {
 	switch (e) {
-		case "general": return ur(n, r, i);
-		case "activation": return dr(t, n);
-		case "recipients": return fr(n);
-		case "design": return mr(t, n);
+		case "general": return fr(n, r, i);
+		case "activation": return pr(t, n);
+		case "recipients": return mr(n);
+		case "design": return gr(t, n);
 		case "type":
 		case "summary": return [];
 	}
-}, _r = [
+}, yr = [
 	["type", "Type"],
 	["general", "Call"],
 	["activation", "Activation"],
 	["recipients", "Recipients & ring"],
 	["design", "Design"],
 	["summary", "Summary"]
-], vr = class extends E {
+], br = class extends E {
 	static {
 		this.properties = {
 			hass: { attribute: !1 },
@@ -4766,7 +4774,7 @@ var or = /^[a-z0-9_]+$/, sr = /^\+?[0-9 ()-]{2,20}$/, cr = async (e, t) => e.cal
 		e.has("definition") && e.get("definition") !== this.definition && (this._draft = this.definition, this._dirty = !1, this._step = 0, this._reached = this.isNew ? 0 : this._steps.length - 1, this._problems = {}, this._type = void 0), !this._phone && this.devices && (this._phone = kt(this.devices), this._model = Ot(this._phone, this.devices, []));
 	}
 	get _steps() {
-		return this.isNew ? _r : _r.slice(1);
+		return this.isNew ? yr : yr.slice(1);
 	}
 	_onType(e) {
 		let t = this._draft, n = Vn(t, e.detail, this._type);
@@ -4788,7 +4796,7 @@ var or = /^[a-z0-9_]+$/, sr = /^\+?[0-9 ()-]{2,20}$/, cr = async (e, t) => e.cal
 		});
 	}
 	async _check(e) {
-		let t = this._steps[e][0], n = await gr(t, this.hass, this._draft, this.definitions, this.isNew);
+		let t = this._steps[e][0], n = await vr(t, this.hass, this._draft, this.definitions, this.isNew);
 		return this._problems = {
 			...this._problems,
 			[t]: n.length ? n : void 0
@@ -5073,28 +5081,28 @@ var or = /^[a-z0-9_]+$/, sr = /^\+?[0-9 ()-]{2,20}$/, cr = async (e, t) => e.cal
     `];
 	}
 };
-customElements.define("cb-call-editor", vr);
+customElements.define("cb-call-editor", br);
 // src/ha-fixes.ts
-var yr = async () => {
+var xr = async () => {
 	(await customElements.whenDefined("ha-automation-trigger-editor")).elementStyles.push(o`
       .card-content.card {
         padding: 16px;
       }
     `);
-}, br = () => {
-	yr();
+}, Sr = () => {
+	xr();
 }, Z = (e, t, n, r = {}) => x`
   <button class="icon" title=${t} ?disabled=${r.disabled} @click=${n}>
     <ha-icon icon=${e}></ha-icon>
   </button>
-`, xr = (e) => {
+`, Cr = (e) => {
 	e.dispatchEvent(new CustomEvent("cb-changed", {
 		bubbles: !0,
 		composed: !0
 	}));
 }, Q = (e) => {
 	alert(e.message ?? String(e));
-}, Sr = class extends E {
+}, wr = class extends E {
 	static {
 		this.properties = {
 			hass: { attribute: !1 },
@@ -5129,14 +5137,14 @@ var yr = async () => {
 			await O.saveDefinition(this.hass, {
 				...e,
 				enabled: !e.enabled
-			}), xr(this);
+			}), Cr(this);
 		} catch (e) {
 			Q(e);
 		}
 	}
 	async _delete(e) {
 		if (confirm(`Delete the call "${e.name}"?`)) try {
-			await O.deleteDefinition(this.hass, e.id), xr(this);
+			await O.deleteDefinition(this.hass, e.id), Cr(this);
 		} catch (e) {
 			Q(e);
 		}
@@ -5200,7 +5208,7 @@ var yr = async () => {
                       ${r.triggers.length} trigger(s) ·
                       <code>${r.id}</code>
                     </div>
-                    ${hr(this.hass, r).map((t) => e(`The script ${t} of a button does not exist anymore.`))}
+                    ${_r(this.hass, r).map((t) => e(`The script ${t} of a button does not exist anymore.`))}
                     ${t(r)}
                   </div>
                   <div class="tools">
@@ -5284,9 +5292,9 @@ var yr = async () => {
     `];
 	}
 };
-customElements.define("cb-calls-view", Sr);
+customElements.define("cb-calls-view", wr);
 // src/views/pairing-card.ts
-var Cr = class extends E {
+var Tr = class extends E {
 	static {
 		this.properties = {
 			hass: { attribute: !1 },
@@ -5450,9 +5458,9 @@ var Cr = class extends E {
     `];
 	}
 };
-customElements.define("cb-pairing-card", Cr);
+customElements.define("cb-pairing-card", Tr);
 // src/views/devices-view.ts
-var wr = class extends E {
+var Er = class extends E {
 	static {
 		this.properties = {
 			hass: { attribute: !1 },
@@ -5466,7 +5474,7 @@ var wr = class extends E {
 	}
 	async _run(e) {
 		try {
-			await e(), xr(this);
+			await e(), Cr(this);
 		} catch (e) {
 			Q(e);
 		}
@@ -5581,9 +5589,9 @@ var wr = class extends E {
     `];
 	}
 };
-customElements.define("cb-devices-view", wr);
+customElements.define("cb-devices-view", Er);
 // src/timing.ts
-var Tr = [
+var Dr = [
 	[
 		"ha_ms",
 		"Home Assistant",
@@ -5614,7 +5622,7 @@ var Tr = [
 		"Call loaded",
 		"#8d6e63"
 	]
-], Er = (e) => Tr.flatMap(([t, n, r]) => {
+], Or = (e) => Dr.flatMap(([t, n, r]) => {
 	let i = e[t];
 	return typeof i == "number" ? [{
 		key: t,
@@ -5622,15 +5630,15 @@ var Tr = [
 		ms: Math.max(i, 0),
 		color: r
 	}] : [];
-}), $ = (e) => e === null ? "—" : e < 1e3 ? `${e} ms` : `${(e / 1e3).toFixed(e < 1e4 ? 2 : 1)} s`, Dr = (e, t) => {
+}), $ = (e) => e === null ? "—" : e < 1e3 ? `${e} ms` : `${(e / 1e3).toFixed(e < 1e4 ? 2 : 1)} s`, kr = (e, t) => {
 	let n = [];
 	return e.push_result && e.push_result !== "ok" && n.push(`push ${e.push_result}`), e.relay_cold_start && n.push("relay cold start"), e.relay_ms !== null && n.push(`relay: lookup ${$(e.relay_lookup_ms)}, FCM ${$(e.relay_fcm_ms)}, network ${$(e.relay_network_ms)}`), e.fcm_downgraded && n.push("FCM lowered the priority"), t ? (t.idle && n.push("phone in Doze"), t.power_save && n.push("power saving on"), t.battery_optimized && n.push("battery optimization on"), t.interactive === !1 && n.push("screen off"), t.full_screen_intent === !1 && n.push("full-screen permission missing"), t.waiting && n.push("another call was on screen"), t.standby_bucket && n.push(`standby bucket ${t.standby_bucket}`), t.network && n.push(`network ${t.network}`)) : e.push_result === "ok" && n.push("no report from the phone yet"), e.sync_error_ms !== null && n.push(`phone times ±${$(e.sync_error_ms)}`), n;
-}, Or = (e, t) => {
+}, Ar = (e, t) => {
 	let n = Object.keys(e.summary);
 	return n.length === 0 ? x`<div class="muted">No phone could receive the push.</div>` : x`
     <div class="timing">
       ${n.map((n) => {
-		let r = e.summary[n], i = Er(r), a = i.reduce((e, t) => e + t.ms, 0);
+		let r = e.summary[n], i = Or(r), a = i.reduce((e, t) => e + t.ms, 0);
 		return x`
           <div class="phone">
             <div class="spread">
@@ -5646,13 +5654,13 @@ var Tr = [
             <div class="legend">
               ${i.map((e) => x`<span><i style="background: ${e.color}"></i>${e.label} ${$(e.ms)}</span>`)}
             </div>
-            <div class="hint">${Dr(r, e.devices[n]?.phone?.device).join(" · ")}</div>
+            <div class="hint">${kr(r, e.devices[n]?.phone?.device).join(" · ")}</div>
           </div>
         `;
 	})}
     </div>
   `;
-}, kr = o`
+}, jr = o`
   .timing {
     display: flex;
     flex-direction: column;
@@ -5692,14 +5700,14 @@ var Tr = [
     border-radius: 2px;
     margin-right: 5px;
   }
-`, Ar = {
+`, Mr = {
 	ringing: "mdi:phone-ring",
 	answered: "mdi:phone-in-talk",
 	ended: "mdi:phone-hangup",
 	declined: "mdi:phone-remove",
 	missed: "mdi:phone-missed",
 	cancelled: "mdi:phone-cancel"
-}, jr = class extends E {
+}, Nr = class extends E {
 	static {
 		this.properties = {
 			hass: { attribute: !1 },
@@ -5741,7 +5749,7 @@ var Tr = [
                 ${this._calls.map((e) => x`
                     <div class="entry">
                       <div class="head">
-                        <ha-icon icon=${Ar[e.state] ?? "mdi:phone"}></ha-icon>
+                        <ha-icon icon=${Mr[e.state] ?? "mdi:phone"}></ha-icon>
                         <div class="info">
                           <div>${e.definition_name}</div>
                           <div class="muted">
@@ -5750,7 +5758,7 @@ var Tr = [
                           </div>
                         </div>
                       </div>
-                      ${e.timing ? Or(e.timing, (e) => this._deviceName(e)) : C}
+                      ${e.timing ? Ar(e.timing, (e) => this._deviceName(e)) : C}
                     </div>
                   `)}
               </div>
@@ -5761,7 +5769,7 @@ var Tr = [
 	static {
 		this.styles = [
 			Y,
-			kr,
+			jr,
 			o`
       .list {
         padding: 0;
@@ -5788,34 +5796,34 @@ var Tr = [
 		];
 	}
 };
-customElements.define("cb-history-view", jr);
+customElements.define("cb-history-view", Nr);
 // src/views/settings-view.ts
-var Mr = 18555, Nr = { number: {
+var Pr = 18555, Fr = { number: {
 	min: 0,
 	max: 6e4,
 	step: 100,
 	mode: "box",
 	unit_of_measurement: "ms"
-} }, Pr = {
+} }, Ir = {
 	hls_buffer_ms: "Buffer before playing",
 	hls_live_offset_ms: "Distance from live"
-}, Fr = {
+}, Lr = {
 	hls_buffer_ms: "Video the HLS player collects before showing it. Empty: the player default (2500 ms). Lower starts sooner, but may stutter on mobile networks.",
 	hls_live_offset_ms: "How far behind real time the HLS player stays. Empty: the value of the stream."
-}, Ir = {
+}, Rr = {
 	enabled: "WebRTC through an open port",
 	host: "Public address",
 	port: "External TCP port"
-}, Lr = {
+}, zr = {
 	enabled: "Lets phones away from home use WebRTC (lowest delay) by reaching the go2rtc of Home Assistant directly. Requires forwarding a TCP port of the router to port 18555 of Home Assistant.",
 	host: "Empty: the address the phone uses to reach Home Assistant.",
-	port: `The port open on the router (default ${Mr}; it may differ with a destination NAT).`
-}, Rr = {
+	port: `The port open on the router (default ${Pr}; it may differ with a destination NAT).`
+}, Br = {
 	enabled: "Keep the call history",
 	limit: "Limit",
 	max_calls: "Calls to keep",
 	max_days: "Days to keep"
-}, zr = { enabled: "CallTrigger saves every call (with its latency, when traced) and History shows them after a restart. Turning it off deletes the saved calls: History then shows the calls since the last restart." }, Br = [["calls", "Number of calls"], ["days", "Age in days"]], Vr = (e) => typeof e == "number" ? e : null, Hr = class extends E {
+}, Vr = { enabled: "CallTrigger saves every call (with its latency, when traced) and History shows them after a restart. Turning it off deletes the saved calls: History then shows the calls since the last restart." }, Hr = [["calls", "Number of calls"], ["days", "Age in days"]], Ur = (e) => typeof e == "number" ? e : null, Wr = class extends E {
 	static {
 		this.properties = {
 			hass: { attribute: !1 },
@@ -5850,8 +5858,8 @@ var Mr = 18555, Nr = { number: {
 			...this._settings,
 			stream: {
 				...t,
-				hls_buffer_ms: Vr(e.hls_buffer_ms),
-				hls_live_offset_ms: Vr(e.hls_live_offset_ms)
+				hls_buffer_ms: Ur(e.hls_buffer_ms),
+				hls_live_offset_ms: Ur(e.hls_live_offset_ms)
 			}
 		};
 	}
@@ -5876,7 +5884,7 @@ var Mr = 18555, Nr = { number: {
 				webrtc_port: {
 					enabled: !!e.enabled,
 					host: (e.host ?? "").trim(),
-					port: typeof e.port == "number" ? e.port : Mr
+					port: typeof e.port == "number" ? e.port : Pr
 				}
 			}
 		};
@@ -5898,14 +5906,14 @@ var Mr = 18555, Nr = { number: {
           </p>
           ${k(this.hass, [{
 			name: "hls_buffer_ms",
-			selector: Nr
+			selector: Fr
 		}, {
 			name: "hls_live_offset_ms",
-			selector: Nr
+			selector: Fr
 		}], {
 			hls_buffer_ms: t.hls_buffer_ms ?? void 0,
 			hls_live_offset_ms: t.hls_live_offset_ms ?? void 0
-		}, Pr, (e) => this._onHls(e), Fr)}
+		}, Ir, (e) => this._onHls(e), Lr)}
         </div>
 
         <div class="card stack">
@@ -5935,7 +5943,7 @@ var Mr = 18555, Nr = { number: {
 				} },
 				disabled: !n.enabled
 			}
-		], n, Ir, (e) => this._onPort(e), Lr)}
+		], n, Rr, (e) => this._onPort(e), zr)}
         </div>
 
         <div class="card stack">
@@ -5962,7 +5970,7 @@ var Mr = 18555, Nr = { number: {
 			required: !0,
 			selector: { select: {
 				mode: "dropdown",
-				options: ze(Br)
+				options: ze(Hr)
 			} }
 		}, e.history.limit === "days" ? {
 			name: "max_days",
@@ -5981,7 +5989,7 @@ var Mr = 18555, Nr = { number: {
 				max: 1e4,
 				mode: "box"
 			} }
-		}] : []], e.history, Rr, (e) => this._onHistory(e), zr)}
+		}] : []], e.history, Br, (e) => this._onHistory(e), Vr)}
         </div>
 
         <div class="row end">
@@ -6005,8 +6013,8 @@ var Mr = 18555, Nr = { number: {
 	}
 };
 // src/calltrigger-panel.ts
-customElements.define("cb-settings-view", Hr), br();
-var Ur = [
+customElements.define("cb-settings-view", Wr), Sr();
+var Gr = [
 	[
 		"calls",
 		"Calls",
@@ -6027,7 +6035,7 @@ var Ur = [
 		"Settings",
 		"mdi:cog"
 	]
-], Wr = class extends E {
+], Kr = class extends E {
 	static {
 		this.properties = {
 			hass: { attribute: !1 },
@@ -6092,7 +6100,7 @@ var Ur = [
       </div>
       ${this._editing ? C : x`
             <nav class="tabs">
-              ${Ur.map(([e, t, n]) => x`
+              ${Gr.map(([e, t, n]) => x`
                   <button
                     class="tab ${this._tab === e ? "selected" : ""}"
                     @click=${() => this._tab = e}
@@ -6211,5 +6219,5 @@ var Ur = [
     `];
 	}
 };
-customElements.define("calltrigger-panel", Wr);
-export { Wr as CallTriggerPanel };
+customElements.define("calltrigger-panel", Kr);
+export { Kr as CallTriggerPanel };

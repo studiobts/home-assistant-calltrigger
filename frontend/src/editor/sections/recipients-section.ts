@@ -3,8 +3,9 @@
 import { html } from "lit";
 import { form, options, type FormData } from "../../components/form";
 import { AUDIO_PRO_NOTE, BROADCAST_PRO_NOTE, ESCALATION_PRO_NOTE } from "../../plans";
-import { recipientsWarning, withoutLostDevices } from "../recipients.ts";
+import { afterRecipientsEdit, recipientsWarning, withoutLostDevices } from "../recipients.ts";
 import { AUDIO_OUTPUTS } from "../../presets";
+import type { CallDefinition } from "../../types";
 import { SectionBase } from "../section-base";
 
 const LABELS = {
@@ -32,7 +33,8 @@ const HELPERS = {
 export class CbRecipientsSection extends SectionBase {
   private _onChange(v: FormData): void {
     const ring = this.definition.ring;
-    this.patch({
+    const edited: CallDefinition = {
+      ...this.definition,
       targets: {
         all: v.recipients === undefined ? undefined : v.recipients === "all",
         device_ids: v.device_ids ?? [],
@@ -51,7 +53,8 @@ export class CbRecipientsSection extends SectionBase {
           : null,
       },
       options: { ...this.definition.options, audio_output: v.audio_output },
-    });
+    };
+    this.patch(afterRecipientsEdit(this.definition, edited, this.devices));
   }
 
   protected override render() {

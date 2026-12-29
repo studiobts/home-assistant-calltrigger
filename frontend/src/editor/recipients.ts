@@ -1,6 +1,6 @@
 // Recipients that can no longer ring: phones deleted, revoked or without
-// access, users without a phone. The definition keeps their ids, so a phone
-// paired again (a new device) must be chosen again.
+// access, users without a phone. The definition keeps their ids until its
+// recipients are edited: a phone paired again is a new device, to choose again.
 
 import type { CallDefinition, Device, Targets } from "../types";
 
@@ -48,3 +48,18 @@ export const withoutLostDevices = (d: CallDefinition, devices: Device[]): CallDe
     ring: { ...d.ring, escalation: escalation && { ...escalation, targets: clean(escalation.targets) } },
   };
 };
+
+const sameTargets = (a?: Targets, b?: Targets): boolean => {
+  const key = (t?: Targets) => JSON.stringify(t && [t.all, [...t.device_ids].sort(), [...t.user_ids].sort()]);
+  return key(a) === key(b);
+};
+
+/**
+ * The edited definition, without the lost devices when the edit changed who is
+ * called: the pickers list only the paired phones, so nobody could deselect them.
+ */
+export const afterRecipientsEdit = (before: CallDefinition, after: CallDefinition, devices: Device[]): CallDefinition =>
+  sameTargets(before.targets, after.targets) &&
+  sameTargets(before.ring.escalation?.targets, after.ring.escalation?.targets)
+    ? after
+    : withoutLostDevices(after, devices);
