@@ -78,6 +78,11 @@ body:
       label: Android version
       description: Optional. In the settings of the phone, About phone.
       placeholder: "16"
+  - type: textarea
+    id: app_status
+    attributes:
+      label: App status
+      description: Optional. The app fills it in when you open this form with its "Report a bug" button (Support tab). Otherwise leave it empty.
   - type: dropdown
     id: connection
     attributes:
