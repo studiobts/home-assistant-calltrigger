@@ -117,7 +117,10 @@ DEFINITION_SCHEMA = vol.Schema(
         vol.Required("screens"): SCREENS_SCHEMA,
         vol.Optional("actions", default=list): [ACTION_SCHEMA],
         vol.Optional("options", default=dict): {
-            vol.Optional("automation_only", default=False): bool
+            vol.Optional("automation_only", default=False): bool,
+            # Where the call plays once answered, without a headset. Missing in
+            # the calls saved before it existed: the app uses the loudspeaker.
+            vol.Optional("audio_output"): vol.In(["speaker", "earpiece"]),
         },
     }
 )

@@ -3,7 +3,7 @@
 
 import { newBackground, newBlock } from "./designer/blocks.ts";
 import { emptyLayout, newRow, singlePage } from "./designer/model.ts";
-import type { Action, Background, CallDefinition, DataSource, Layout, Priority, ScreenElement, Zone } from "./types";
+import type { Action, AudioOutput, Background, CallDefinition, DataSource, Layout, Priority, ScreenElement, Zone } from "./types";
 
 export type CallType =
   | "doorbell"
@@ -23,6 +23,8 @@ export interface CallTypeInfo {
   icon: string;
   priority: Priority;
   description: string;
+  /** Default: speaker. A warning without a camera is heard with the phone at the ear. */
+  audio?: AudioOutput;
 }
 
 export const CALL_TYPES: Record<CallType, CallTypeInfo> = {
@@ -31,11 +33,11 @@ export const CALL_TYPES: Record<CallType, CallTypeInfo> = {
   delivery: { label: "Delivery", icon: "mdi:package-variant", priority: "normal", description: "Camera picture and a message." },
   person: { label: "Person / vehicle detected", icon: "mdi:account-eye", priority: "normal", description: "Live camera of the detection." },
   intrusion: { label: "Intrusion alarm", icon: "mdi:shield-alert", priority: "critical", description: "Live camera, take over, disarm with a code." },
-  sos: { label: "SOS / assistance", icon: "mdi:account-alert", priority: "critical", description: "Large warning, take over." },
-  fire: { label: "Fire / smoke", icon: "mdi:fire-alert", priority: "critical", description: "Large warning, take over." },
-  gas: { label: "Gas / CO", icon: "mdi:molecule-co", priority: "critical", description: "Large warning, take over." },
-  flood: { label: "Water leak", icon: "mdi:water-alert", priority: "high", description: "Large warning, take over." },
-  fault: { label: "Critical fault", icon: "mdi:alert-octagon", priority: "high", description: "Warning with the state of an entity." },
+  sos: { label: "SOS / assistance", icon: "mdi:account-alert", priority: "critical", description: "Large warning, take over.", audio: "earpiece" },
+  fire: { label: "Fire / smoke", icon: "mdi:fire-alert", priority: "critical", description: "Large warning, take over.", audio: "earpiece" },
+  gas: { label: "Gas / CO", icon: "mdi:molecule-co", priority: "critical", description: "Large warning, take over.", audio: "earpiece" },
+  flood: { label: "Water leak", icon: "mdi:water-alert", priority: "high", description: "Large warning, take over.", audio: "earpiece" },
+  fault: { label: "Critical fault", icon: "mdi:alert-octagon", priority: "high", description: "Warning with the state of an entity.", audio: "earpiece" },
   custom: { label: "Custom", icon: "mdi:phone-ring", priority: "normal", description: "A simple screen to build your own." },
 };
 
@@ -43,6 +45,11 @@ export const PRIORITIES: readonly (readonly [Priority, string])[] = [
   ["critical", "Critical"],
   ["high", "High"],
   ["normal", "Normal"],
+];
+
+export const AUDIO_OUTPUTS: readonly (readonly [AudioOutput, string])[] = [
+  ["speaker", "Loudspeaker"],
+  ["earpiece", "Earpiece (phone at the ear)"],
 ];
 
 /** Collects the elements, data sources and actions of a starting design. */
@@ -170,13 +177,19 @@ export const blankDefinition = (id: string): CallDefinition => ({
   conditions: [],
   targets: { device_ids: [], user_ids: [] },
   ring: { timeout: 30, cooldown: 10, broadcast: false, escalation: null },
-  options: { automation_only: false },
+  options: { automation_only: false, audio_output: "speaker" },
   ...custom(),
 });
 
-/** The starting design of `type` applied to a new call (name and priority only if not set). */
+/** The starting design of `type` applied to a new call (the name only if not set). */
 export const applyType = (d: CallDefinition, type: CallType, previous: CallType | undefined): CallDefinition => {
   const info = CALL_TYPES[type];
   const keepName = d.name.trim() && (!previous || d.name !== CALL_TYPES[previous].label);
-  return { ...d, ...STARTERS[type](), name: keepName ? d.name : info.label, priority: info.priority };
+  return {
+    ...d,
+    ...STARTERS[type](),
+    name: keepName ? d.name : info.label,
+    priority: info.priority,
+    options: { ...d.options, audio_output: info.audio ?? "speaker" },
+  };
 };

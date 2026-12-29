@@ -735,6 +735,29 @@ async def test_ringtone_of_older_versions_dropped(
     assert ring["timeout"] == 30
 
 
+async def test_audio_output_reaches_the_phones(
+    hass: HomeAssistant, setup_integration, hass_ws_client
+) -> None:
+    """Sent as saved; calls saved without it stay as they are."""
+    client = await hass_ws_client(hass)
+    await _register(client, DEVICE_A, new_key())
+    for options in ({"audio_output": "earpiece"}, {}):
+        definition = copy.deepcopy(DOORBELL) | {"options": options}
+        response = await _cmd(
+            client, type=f"{DOMAIN}/definitions/save", definition=definition
+        )
+        assert response["success"], response
+        config = await _cmd(client, type=f"{DOMAIN}/get_config", device_id=DEVICE_A)
+        sent = config["result"]["definitions"][0]["options"]
+        assert sent == {"automation_only": False} | options
+
+    definition["options"] = {"audio_output": "watch"}
+    response = await _cmd(
+        client, type=f"{DOMAIN}/definitions/save", definition=definition
+    )
+    assert response["error"]["code"] == "invalid_definition"
+
+
 async def test_unload_cancels_calls_and_saves(
     hass: HomeAssistant, setup_integration, pushes, hass_ws_client, hass_storage
 ) -> None:

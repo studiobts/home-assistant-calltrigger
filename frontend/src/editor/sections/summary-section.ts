@@ -101,6 +101,7 @@ export class CbSummarySection extends SectionBase {
         [
           `${this._recipients()} for ${d.ring.timeout} s${d.ring.broadcast ? ", also after an answer" : ""}`,
           d.ring.escalation ? `Escalation after ${d.ring.timeout} s, for ${d.ring.escalation.timeout} s` : "No escalation",
+          `Audio after the answer: ${d.options.audio_output === "earpiece" ? "earpiece" : "loudspeaker"}`,
         ],
       ],
       ["design", "Design", [this._design()]],

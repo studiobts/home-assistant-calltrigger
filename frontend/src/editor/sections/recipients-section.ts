@@ -1,9 +1,10 @@
 // Step 3: who receives the call and how it rings.
 
 import { html } from "lit";
-import { form, type FormData } from "../../components/form";
-import { BROADCAST_PRO_NOTE, ESCALATION_PRO_NOTE } from "../../plans";
+import { form, options, type FormData } from "../../components/form";
+import { AUDIO_PRO_NOTE, BROADCAST_PRO_NOTE, ESCALATION_PRO_NOTE } from "../../plans";
 import { recipientsWarning, withoutLostDevices } from "../recipients.ts";
+import { AUDIO_OUTPUTS } from "../../presets";
 import { SectionBase } from "../section-base";
 
 const LABELS = {
@@ -12,6 +13,7 @@ const LABELS = {
   user_ids: "Users (all their devices)",
   timeout: "Ring timeout",
   cooldown: "Cooldown",
+  audio_output: "Audio after the answer",
   broadcast: "Keep ringing on the other devices after an answer",
   escalation: "If nobody answers, call other recipients",
   escalation_device_ids: "Escalation devices",
@@ -22,6 +24,7 @@ const LABELS = {
 const HELPERS = {
   recipients: "Every paired device includes the phones paired later.",
   cooldown: "New triggers are ignored for this time after a call starts.",
+  audio_output: `Speech and camera audio. Headphones and Bluetooth come first, and each phone can choose another output in the app. Older app versions use the loudspeaker. ${AUDIO_PRO_NOTE}`,
   broadcast: BROADCAST_PRO_NOTE,
   escalation: ESCALATION_PRO_NOTE,
 };
@@ -47,6 +50,7 @@ export class CbRecipientsSection extends SectionBase {
             }
           : null,
       },
+      options: { ...this.definition.options, audio_output: v.audio_output },
     });
   }
 
@@ -81,6 +85,7 @@ export class CbRecipientsSection extends SectionBase {
           ]),
       { name: "timeout", required: true, selector: seconds(5, 600) },
       { name: "cooldown", required: true, selector: seconds(0, 3600) },
+      { name: "audio_output", required: true, selector: { select: { mode: "dropdown", options: options(AUDIO_OUTPUTS) } } },
       { name: "broadcast", selector: { boolean: {} } },
       { name: "escalation", selector: { boolean: {} } },
       ...(escalation
@@ -97,6 +102,7 @@ export class CbRecipientsSection extends SectionBase {
       user_ids: targets.user_ids,
       timeout: ring.timeout,
       cooldown: ring.cooldown,
+      audio_output: this.definition.options.audio_output ?? "speaker",
       broadcast: ring.broadcast ?? false,
       escalation: !!escalation,
       escalation_device_ids: escalation?.targets.device_ids ?? [],
