@@ -202,6 +202,7 @@ async def ws_register_device(
         plan=msg["plan"],
         hardware=msg.get("hardware"),
     )
+    data.pairing.async_device_registered(token_id, msg["device_id"])
     connection.send_result(
         msg["id"],
         {

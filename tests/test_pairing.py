@@ -10,7 +10,8 @@ from custom_components.calltrigger.const import DOMAIN, PAIR_URL
 from homeassistant.core import HomeAssistant
 from homeassistant.core_config import async_process_ha_core_config
 
-from .test_integration import _cmd
+from .conftest import new_key
+from .test_integration import DEVICE_A, _cmd, _register
 
 EXTERNAL = "https://ha.example.com"
 
@@ -110,4 +111,66 @@ async def test_only_admins_create_codes(
     """Pairing codes are created by admins only."""
     client = await hass_ws_client(hass, hass_read_only_access_token)
     response = await _cmd(client, type=f"{DOMAIN}/pairing/create", user_id="x")
+    assert response["error"]["code"] == "unauthorized"
+
+
+async def test_panel_told_when_the_phone_has_registered(
+    hass: HomeAssistant,
+    setup_integration,
+    hass_ws_client,
+    hass_client_no_auth,
+    hass_admin_user,
+) -> None:
+    """The panel hears of a pairing at registration, once, and after a reconnection."""
+    await async_process_ha_core_config(hass, {"external_url": EXTERNAL})
+    panel = await hass_ws_client(hass)
+    assert (await _cmd(panel, type=f"{DOMAIN}/pairing/subscribe"))["success"]
+    assert (await panel.receive_json())["event"] == {"completed": {}}
+
+    code = (await _code(hass, hass_ws_client, hass_admin_user.id))["result"]["code"]
+    http = await hass_client_no_auth()
+    response = await http.post(PAIR_URL, json={"code": code, "name": "Phone"})
+    token = (await response.json())["access_token"]
+    pairing = setup_integration.runtime_data.pairing
+    # Exchanged, but the phone is not in the list yet.
+    assert pairing.async_completed() == {}
+
+    phone = await hass_ws_client(hass, token)
+    assert (await _register(phone, DEVICE_A, new_key()))["success"]
+    completed = {"completed": {code: DEVICE_A}}
+    assert (await panel.receive_json())["event"] == completed
+
+    # The app registers again at every start: the next message of the panel is
+    # the answer to its own command, not another event.
+    assert (await _register(phone, DEVICE_A, new_key()))["success"]
+    assert (await _cmd(panel, type=f"{DOMAIN}/devices/list"))["type"] == "result"
+
+    again = await hass_ws_client(hass)
+    await _cmd(again, type=f"{DOMAIN}/pairing/subscribe")
+    assert (await again.receive_json())["event"] == completed
+
+    with patch(
+        "custom_components.calltrigger.pairing.time.time",
+        return_value=time.time() + 601,
+    ):
+        assert pairing.async_completed() == {}
+
+
+async def test_phone_paired_again_is_reported(
+    hass: HomeAssistant, setup_integration, paired_client
+) -> None:
+    """A phone already in the list completes its new pairing too."""
+    pairing = setup_integration.runtime_data.pairing
+    for count in (1, 2):
+        phone = await paired_client()
+        assert (await _register(phone, DEVICE_A, new_key()))["success"]
+        assert list(pairing.async_completed().values()) == [DEVICE_A] * count
+
+
+async def test_only_admins_follow_pairings(
+    hass: HomeAssistant, setup_integration, hass_ws_client, hass_read_only_access_token
+) -> None:
+    """The pairings are shown to admins only."""
+    client = await hass_ws_client(hass, hass_read_only_access_token)
+    response = await _cmd(client, type=f"{DOMAIN}/pairing/subscribe")
     assert response["error"]["code"] == "unauthorized"
