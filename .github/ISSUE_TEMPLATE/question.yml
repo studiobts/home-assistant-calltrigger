@@ -1,6 +1,7 @@
 name: Question or other
 description: Ask how to do something, or write about anything else
 labels: ["question"]
+assignees: ["studiobts"]
 body:
   - type: markdown
     attributes:

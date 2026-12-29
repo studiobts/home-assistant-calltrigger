@@ -1,6 +1,7 @@
 name: Bug report
 description: Report a problem with the integration or the mobile app
 labels: ["bug"]
+assignees: ["studiobts"]
 body:
   - type: markdown
     attributes:
