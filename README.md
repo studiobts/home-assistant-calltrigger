@@ -255,6 +255,11 @@ data:
     camera_entity: camera.garage
 ```
 
+To show a variable on the call screen, add a Text block in the designer, set
+its **Content** to **Template (data of the call)** and write the name of the
+variable in the template: `{{ message | default('Test') }}`. The preview of
+the designer and the test calls have no variables, so they show the default.
+
 **`calltrigger.cancel_call`** stops every running call of `call_id`: the
 phones stop ringing or end the call.
 

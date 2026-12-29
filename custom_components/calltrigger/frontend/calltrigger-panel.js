@@ -2396,7 +2396,7 @@ var tn = "Live stream is a Pro feature: Free phones show a still picture of the 
 	type: "Type",
 	dim: "Darken"
 }, bn = {
-	template: "Home Assistant template, rendered when the call starts with the variables of calltrigger.trigger_call.",
+	template: "Home Assistant template, rendered when the call starts. To show a variable passed by calltrigger.trigger_call, write its name: {{ message | default('Test') }}. The preview and test calls have no variables.",
 	requires_code: "The code typed on the phone is sent as the code field of the action (e.g. alarm disarm), or is available to the script as {{ code }}.",
 	state: "Shows only the entities in this state when the call starts, e.g. on or open."
 }, xn = [
