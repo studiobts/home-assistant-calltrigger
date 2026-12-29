@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { recipientsWarning, withoutLostDevices } from "../src/editor/recipients.ts";
+import { afterRecipientsEdit, recipientsWarning, withoutLostDevices } from "../src/editor/recipients.ts";
 import type { CallDefinition, Device, Targets } from "../src/types";
 
 const device = (id: string, has_access = true) => ({ id, user_id: `user-${id}`, has_access }) as Device;
@@ -36,4 +36,23 @@ test("lost phones are reported and removed, in the escalation too", () => {
 
 test("an escalation nobody receives is reported", () => {
   assert.match(recipientsWarning(call(list("a"), list("gone")), [device("a")])!, /No phone receives the escalation/);
+});
+
+test("choosing the phone paired again drops the old one", () => {
+  const devices = [device("new")];
+  const edited = afterRecipientsEdit(call(list("old")), call(list("old", "new")), devices);
+  assert.deepEqual(edited.targets.device_ids, ["new"]);
+  assert.equal(recipientsWarning(edited, devices), null);
+});
+
+test("choosing an escalation phone drops the lost ones", () => {
+  const devices = [device("a"), device("new")];
+  const edited = afterRecipientsEdit(call(list("a"), list("old")), call(list("a"), list("old", "new")), devices);
+  assert.deepEqual(edited.ring.escalation!.targets.device_ids, ["new"]);
+});
+
+test("changing another field keeps the recipients as they are", () => {
+  const before = call(list("old"));
+  const after = { ...before, ring: { ...before.ring, timeout: 45 }, targets: list("old") };
+  assert.equal(afterRecipientsEdit(before, after, [device("new")]), after);
 });
