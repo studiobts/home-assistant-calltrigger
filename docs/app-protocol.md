@@ -101,6 +101,11 @@ when the app must ask for a code (e.g. alarm PIN). Action kinds: `perform`,
 `script`, `acknowledge`, `hangup` (run by Home Assistant through `run_action`), `tel`
 and `url` (handled by the app).
 
+`options.audio_output` (optional) is where an answered call plays (speech,
+camera audio) when no headset is connected: `speaker` or `earpiece`. Missing,
+or not known to the app: the loudspeaker. The user can choose another output
+for each call on the phone.
+
 ## Push messages
 
 Pushes arrive through FCM (Android only: iOS is not implemented yet) with

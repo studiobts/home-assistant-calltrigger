@@ -111,6 +111,13 @@
           "type": "boolean",
           "default": false,
           "description": "No triggers: the call is started only by calltrigger.trigger_call."
+        },
+        "audio_output": {
+          "enum": [
+            "speaker",
+            "earpiece"
+          ],
+          "description": "Where the call plays once answered (speech, camera audio) when no headset is connected; each phone can choose another one. Missing: speaker."
         }
       }
     }

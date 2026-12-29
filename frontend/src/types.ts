@@ -203,6 +203,8 @@ export interface Screen {
 export type ScreenName = "ringing" | "active";
 export type Orientation = "portrait" | "landscape";
 
+export type AudioOutput = "speaker" | "earpiece";
+
 export interface CallDefinition {
   id: string;
   name: string;
@@ -218,6 +220,8 @@ export interface CallDefinition {
   options: {
     /** No triggers: the call is started only by automations (trigger_call). */
     automation_only?: boolean;
+    /** Where the call plays once answered, without a headset. Missing: speaker. */
+    audio_output?: AudioOutput;
   };
 }
 

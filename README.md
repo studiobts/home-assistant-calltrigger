@@ -106,8 +106,9 @@ one opens:
 3. **Activation**: triggers and conditions with the native automation
    editors, or "only from automations";
 4. **Recipients & ring**: every paired device or chosen devices / users
-   (no default: the choice is explicit), timeout, cooldown, broadcast,
-   escalation;
+   (no default: the choice is explicit), timeout, cooldown, audio
+   after the answer (loudspeaker or earpiece; each phone can choose its
+   own), broadcast, escalation;
 5. **Design**: the call screens in a visual designer (below);
 6. **Summary**: the data of the call, the problems still to fix and a preview
    with real streams, then save.
