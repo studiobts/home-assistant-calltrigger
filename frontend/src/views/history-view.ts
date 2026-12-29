@@ -56,6 +56,15 @@ export class CbHistoryView extends LitElement {
     return (id && this.devices.find((d) => d.id === id)?.name) || "—";
   }
 
+  /** What each phone replied to a call with a single screen. */
+  private _feedback(call: CallRecord) {
+    const replies = Object.entries(call.feedback ?? {});
+    if (!replies.length) return nothing;
+    return html`<ul class="feedback">
+      ${replies.map(([id, r]) => html`<li>${r.name} (${this._deviceName(id)}): ${r.feedback}</li>`)}
+    </ul>`;
+  }
+
   private _hint(settings: HistorySettings) {
     const kept = !settings.enabled
       ? "Calls since the last Home Assistant restart (the history is off in Settings)."
@@ -90,6 +99,7 @@ export class CbHistoryView extends LitElement {
                           </div>
                         </div>
                       </div>
+                      ${this._feedback(call)}
                       ${call.timing ? timingDetails(call.timing, (id) => this._deviceName(id)) : nothing}
                     </div>
                   `,
@@ -120,6 +130,12 @@ export class CbHistoryView extends LitElement {
         display: flex;
         align-items: center;
         gap: 12px;
+      }
+
+      .feedback {
+        margin: 0;
+        padding-left: 52px;
+        color: var(--secondary-text-color);
       }
 
       .entry:last-child {

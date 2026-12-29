@@ -238,10 +238,12 @@ const zoneView = (v: PhoneView, layout: Layout, zone: Zone, edit: boolean): Temp
 const round = (label: string, icon: string, color: string) =>
   html`<div class="round"><i style="background:${color}"><ha-icon icon=${icon}></ha-icon></i>${label}</div>`;
 
-const controls = (screen: ScreenName) =>
-  screen === "ringing"
+const controls = (screen: ScreenName, single: boolean) => {
+  if (single) return html`${round("Decline", "mdi:phone-hangup", "#d32f2f")}${round("Confirm", "mdi:check", "#2e7d32")}`;
+  return screen === "ringing"
     ? html`${round("Decline", "mdi:phone-hangup", "#d32f2f")}${round("Answer", "mdi:phone", "#2e7d32")}`
     : round("Hang up", "mdi:phone-hangup", "#d32f2f");
+};
 
 /** Size of the phone and its scale to fit `room`. */
 export const phoneSize = (model: PhoneModel, orientation: Orientation, room: { width: number; height: number }) => {
@@ -257,6 +259,7 @@ export const phoneView = (v: PhoneView): TemplateResult => {
   const land = orientation === "landscape";
   const { layout, automatic } = shownLayout(v.definition, v.screen, orientation);
   const edit = v.editable && !automatic;
+  const buttons = controls(v.screen, !!v.definition.options.single_screen);
   const { width, height, scale } = phoneSize(model, orientation, v.room);
   const f = model.frame;
   // Landscape: the portrait frame turned counterclockwise (its top on the left).
@@ -299,7 +302,7 @@ export const phoneView = (v: PhoneView): TemplateResult => {
                 <div class="media"></div>
                 <div class="shade" style="padding:${safe.top}px ${safe.right}px ${safe.bottom}px 0">
                   <div class="side" style="width:${screenBox.width * 0.44}px">${head}${zones}</div>
-                  <div class="ctrls">${controls(v.screen)}</div>
+                  <div class="ctrls">${buttons}</div>
                 </div>
               </div>`
             : html`<div
@@ -307,8 +310,8 @@ export const phoneView = (v: PhoneView): TemplateResult => {
                 style="padding:${land ? safe.top : 0}px ${safe.right}px ${land ? safe.bottom : 0}px ${safe.left}px"
               >
                 ${land
-                  ? html`<div class="side">${head}${zones}</div><div class="ctrls">${controls(v.screen)}</div>`
-                  : html`${head}${zones}<div class="ctrls">${controls(v.screen)}</div>`}
+                  ? html`<div class="side">${head}${zones}</div><div class="ctrls">${buttons}</div>`
+                  : html`${head}${zones}<div class="ctrls">${buttons}</div>`}
               </div>`}
           ${!land && a.navigation.height
             ? html`<div class="nbar" style="height:${a.navigation.height}px">

@@ -110,6 +110,13 @@ camera audio) when no headset is connected: `speaker` or `earpiece`. Missing,
 or not known to the app: the loudspeaker. The user can choose another output
 for each call on the phone.
 
+`options.single_screen` (optional) is a call with one screen: the app shows
+`screens.ringing` with Decline and Confirm, and opens nothing after a
+confirmation. `screens.active` is then the same screen, sent only for the app
+versions released before the option (0.3.0 and earlier): they ignore it, show
+Answer, and then the active screen, which they need. See "Calls with a single
+screen" below.
+
 ## Push messages
 
 Pushes arrive through FCM (Android only: iOS is not implemented yet) with
@@ -146,6 +153,20 @@ the data sources; snapshots as `{"url": "/api/calltrigger/image/..."}`,
 fetched with the user's bearer token). Snapshots are taken after the push:
 a snapshot not ready yet has no key in `data`, and arrives with a
 `subscribe_call` event (`null` if it failed).
+
+### Calls with a single screen
+
+The commands and the states are the same; every phone gives its feedback once,
+kept in the history and fired as `calltrigger_call_feedback`:
+
+- `answer` confirms. The phone still shows the call until it sends `hangup`:
+  an app that closes its screen at the confirmation sends both.
+- `decline` declines, also after another phone confirmed.
+- `hangup` ends the call, which the first confirmation stopped on the other
+  phones. With `ring.broadcast` it only means that this phone left: the call
+  ends when every phone replied and none still shows it, or at the ring
+  timeout. The first confirmation stops the escalation in any case.
+- A `hangup` button, or one that closes the call, ends it for every phone.
 
 Error codes: `not_paired` (the connection does not use a pairing token),
 `unauthorized` (unknown, foreign or revoked device),

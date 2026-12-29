@@ -7,6 +7,13 @@
        ├── timeout (after escalation) ──▶ missed
        └── cancel (service / automation) ──▶ cancelled
 
+A call with a single screen (``options.single_screen``) has the same states, but
+nothing opens after an answer: a phone confirms or declines, and both are kept
+as its feedback. The first confirmation answers the call. If the call keeps
+ringing after an answer (``ring.broadcast``), every phone gives its own
+feedback: the call ends when all did and none still shows it, or at the ring
+timeout.
+
 The definition used by a call is copied when the call starts, so editing it in
 the panel does not change calls that are already ringing.
 """
@@ -36,6 +43,7 @@ from .const import (
     EVENT_CALL_ANSWERED,
     EVENT_CALL_DECLINED,
     EVENT_CALL_ENDED,
+    EVENT_CALL_FEEDBACK,
     EVENT_CALL_MISSED,
     EVENT_CALL_STARTED,
     EVENT_CALL_TIMING,
@@ -46,7 +54,14 @@ from .const import (
 )
 from .devices import DeviceManager
 from .history import CallHistory, call_record
-from .models import ActionConfig, Call, CallDefinition, CallState, Device
+from .models import (
+    ActionConfig,
+    Call,
+    CallDefinition,
+    CallState,
+    Device,
+    is_single_screen,
+)
 from .relay import RelayClient
 from .store import CallTriggerStore
 
@@ -286,6 +301,10 @@ class CallManager:
         # Read before the state check: no await may run between the check and
         # the change, so only one of two simultaneous answers wins.
         name = await self._answerer_name(device)
+        single = is_single_screen(self._definitions[call.id])
+        if single and call.is_active and device.id not in call.feedback:
+            call.viewing.add(device.id)
+            self._add_feedback(call, device, name, "confirmed")
         if call.state == CallState.ANSWERED:
             return
         if call.state != CallState.RINGING:
@@ -293,9 +312,11 @@ class CallManager:
         call.state = CallState.ANSWERED
         call.answered_by = device.id
         call.answered_by_name = name
-        self._cancel_timeout(call)
+        broadcast = self._is_broadcast(call)
+        if not (single and broadcast):
+            # Otherwise the other phones ring on, and nobody hangs up for them.
+            self._cancel_timeout(call)
         self._fire(EVENT_CALL_ANSWERED, call, device, extra={"answered_by_name": name})
-        broadcast = self._definitions[call.id].get("ring", {}).get("broadcast", False)
         await self._push_cancelled(call, exclude=device.id, broadcast=broadcast)
 
     async def _answerer_name(self, device: Device) -> str:
@@ -305,6 +326,9 @@ class CallManager:
 
     async def async_decline(self, call: Call, device: Device) -> None:
         """Decline a ringing call on ``device``."""
+        if is_single_screen(self._definitions[call.id]):
+            await self._async_decline_single(call, device)
+            return
         if call.state != CallState.RINGING:
             return
         call.declined_by.add(device.id)
@@ -312,11 +336,65 @@ class CallManager:
         if call.declined_by >= call.device_ids:
             await self._async_finish(call, CallState.DECLINED, EVENT_CALL_DECLINED)
 
+    async def _async_decline_single(self, call: Call, device: Device) -> None:
+        """Decline a single screen call, also after another phone confirmed it."""
+        name = await self._answerer_name(device)
+        if not call.is_active or device.id in call.feedback:
+            return
+        call.declined_by.add(device.id)
+        self._add_feedback(call, device, name, "declined")
+        if call.state == CallState.ANSWERED:
+            await self._async_finish_if_complete(call)
+        elif call.declined_by >= call.device_ids:
+            await self._async_finish(call, CallState.DECLINED, EVENT_CALL_DECLINED)
+
     async def async_hangup(self, call: Call, device: Device) -> None:
-        """End a call from ``device``."""
+        """End a call from ``device``.
+
+        A single screen call that keeps ringing after an answer goes on for
+        the other phones: only ``device`` leaves it.
+        """
         if not call.is_active:
             return
+        answered = call.state == CallState.ANSWERED
+        if answered and is_single_screen(self._definitions[call.id]):
+            call.viewing.discard(device.id)
+            if self._is_broadcast(call):
+                await self._async_finish_if_complete(call)
+            else:
+                # The answer already stopped the other phones; another push
+                # would remove their notice of who answered.
+                await self._async_finish(call, CallState.ENDED, None, push=False)
+            return
         await self._async_finish(call, CallState.ENDED, None, exclude=device.id)
+
+    async def _async_finish_if_complete(self, call: Call) -> None:
+        """End an answered single screen call once every phone is done with it."""
+        if self._is_broadcast(call) and (
+            call.feedback.keys() >= call.device_ids and not call.viewing
+        ):
+            await self._async_finish(call, CallState.ENDED, None)
+
+    def _is_broadcast(self, call: Call) -> bool:
+        """Whether the call keeps ringing on the other phones after an answer."""
+        return self._definitions[call.id].get("ring", {}).get("broadcast", False)
+
+    @callback
+    def _add_feedback(
+        self, call: Call, device: Device, name: str, feedback: str
+    ) -> None:
+        """Keep and announce what a phone replied to a single screen call."""
+        call.feedback[device.id] = {
+            "name": name,
+            "feedback": feedback,
+            "at": dt_util.utcnow().isoformat(),
+        }
+        self._fire(
+            EVENT_CALL_FEEDBACK,
+            call,
+            device,
+            extra={"feedback": feedback, "name": name},
+        )
 
     async def async_run_action(
         self, call: Call, device: Device, action_id: str, code: str | None
@@ -344,14 +422,19 @@ class CallManager:
         elif kind == "script":
             await self._run_script(call, action, device, code)
         elif kind == "acknowledge":
-            if call.state == CallState.RINGING:
+            if call.state == CallState.RINGING or is_single_screen(
+                self._definitions[call.id]
+            ):
                 await self.async_answer(call, device)
         elif kind != "hangup":
             raise CallError("This action is handled by the app")
 
         self._fire(EVENT_ACTION_EXECUTED, call, device, extra={"action_id": action_id})
-        if kind == "hangup" or action.get("close_call_after", False):
-            await self.async_hangup(call, device)
+        if call.is_active and (
+            kind == "hangup" or action.get("close_call_after", False)
+        ):
+            # These buttons end the call for every phone.
+            await self._async_finish(call, CallState.ENDED, None, exclude=device.id)
 
     async def _perform(
         self, action: ActionConfig, device: Device, code: str | None
@@ -461,6 +544,10 @@ class CallManager:
             call.unsub_timeout = None
 
     async def _async_timeout(self, call: Call) -> None:
+        if call.state == CallState.ANSWERED:
+            # Single screen call that kept ringing on the other phones.
+            await self._async_finish(call, CallState.ENDED, None)
+            return
         if call.state != CallState.RINGING:
             return
         ring = self._definitions[call.id].get("ring", {})
@@ -493,8 +580,12 @@ class CallManager:
         state: CallState,
         event: str | None,
         exclude: str | None = None,
+        push: bool = True,
     ) -> None:
-        """Move a call to a final state and stop it on every device."""
+        """Move a call to a final state and stop it on every device.
+
+        Without ``push`` only the phones with the call on screen are told.
+        """
         self._cancel_timeout(call)
         call.state = state
         call.ended_at = dt_util.utcnow().isoformat()
@@ -502,7 +593,8 @@ class CallManager:
         if event:
             self._fire(event, call)
         self._fire(EVENT_CALL_ENDED, call, extra={"final_state": state})
-        await self._push_cancelled(call, exclude=exclude)
+        if push:
+            await self._push_cancelled(call, exclude=exclude)
         self._listeners.pop(call.id, None)
 
         @callback

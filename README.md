@@ -102,7 +102,8 @@ one opens:
 
 1. **Type**: doorbell, gate, intrusion, fire... picks a ready starting
    design (only when creating a call; the type is not saved);
-2. **Call**: name, id, priority;
+2. **Call**: name, id, priority, and one or two screens (see "Calls with a
+   single screen");
 3. **Activation**: triggers and conditions with the native automation
    editors, or "only from automations";
 4. **Recipients & ring**: every paired device or chosen devices / users
@@ -129,6 +130,28 @@ the free space) and bottom (above the answer buttons). A zone holds rows of
 active call screen: it is read aloud once the call is answered. Landscape is automatic
 (the background full screen, the zones beside it) unless it is customised.
 Every change can be undone (Ctrl+Z, Ctrl+Shift+Z).
+
+### Calls with a single screen
+
+Some calls have nothing more to see or hear once answered: a water leak, a
+parcel. In the **Call** step choose **Screens: One**: the designer has only
+that screen, and the phone shows **Decline** and **Confirm**. Nothing opens
+after a confirmation. The types delivery, fire, gas, water leak and critical
+fault start this way.
+
+- The first confirmation stops the other phones and the escalation, as an
+  answer does.
+- With "Keep ringing on the other devices after a confirmation" (Pro) every
+  phone confirms or declines on its own. The call ends when all of them did,
+  or at the ring timeout.
+- The reply of each phone is in the history, in the logbook and in the
+  `calltrigger_call_feedback` event.
+- On the ringing notification Android writes "Answer": it confirms, and opens
+  the screen, silent, until it is closed.
+- App versions without this option (0.3.0 and earlier) show Answer, then the
+  same screen again until Hang up.
+
+### Preview
 
 The preview shows what the phone shows: live streams, camera pictures, entity
 states and templates come from Home Assistant. The phone is chosen among the
@@ -289,6 +312,7 @@ someone answers, or send a notification when nobody does).
 | `calltrigger_call_started` | a call starts ringing |
 | `calltrigger_call_answered` | a phone answers (`answered_by_name`: its Home Assistant user, or the phone name) |
 | `calltrigger_call_declined` | every phone that was ringing declined |
+| `calltrigger_call_feedback` | a phone replied to a call with a single screen (`feedback`: `confirmed` or `declined`; `name`: its Home Assistant user, or the phone name) |
 | `calltrigger_call_missed` | nobody answered in time (after the escalation, if any) |
 | `calltrigger_call_ended` | the call is over, for any reason (`final_state`: `ended`, `declined`, `missed` or `cancelled`) |
 | `calltrigger_action_executed` | a button of the call screen was run by Home Assistant (`action_id`); not fired for the buttons that call a number or open a web page, handled by the phone |
@@ -296,8 +320,8 @@ someone answers, or send a notification when nobody does).
 
 Every event carries `call_id` (the running call), `definition_id` (the call
 configured in the panel). All but `calltrigger_call_timing` carry `state`.
-`calltrigger_call_answered` and `calltrigger_action_executed` also carry the
-`device_id` and `user_id` of the phone; `calltrigger_call_timing` carries its
+`calltrigger_call_answered`, `calltrigger_call_feedback` and
+`calltrigger_action_executed` also carry the `device_id` and `user_id` of the phone; `calltrigger_call_timing` carries its
 `device_id` and the fields listed under "Latency tracing".
 
 ```yaml

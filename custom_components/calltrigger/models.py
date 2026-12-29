@@ -66,6 +66,12 @@ class CallDefinition(TypedDict):
     data_sources: list[dict[str, Any]]
     screens: dict[str, Any]
     actions: list[ActionConfig]
+    options: dict[str, Any]
+
+
+def is_single_screen(definition: CallDefinition) -> bool:
+    """Whether the call has one screen: no active call screen after an answer."""
+    return definition.get("options", {}).get("single_screen", False)
 
 
 @dataclass
@@ -142,6 +148,11 @@ class Call:
     # user owning the phone, or the phone name.
     answered_by_name: str | None = None
     declined_by: set[str] = field(default_factory=set)
+    # Single screen calls only. What each phone replied, by device id:
+    # ``{"name", "feedback" ("confirmed" or "declined"), "at"}``.
+    feedback: dict[str, dict[str, str]] = field(default_factory=dict)
+    # Phones that confirmed and still show the call.
+    viewing: set[str] = field(default_factory=set)
     escalated: bool = False
     ended_at: str | None = None
     # Latency trace (see timing.py), only when tracing is enabled; shown in

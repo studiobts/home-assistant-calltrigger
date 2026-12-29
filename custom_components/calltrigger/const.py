@@ -73,6 +73,8 @@ EVENT_CALL_ANSWERED: Final = f"{DOMAIN}_call_answered"
 EVENT_CALL_DECLINED: Final = f"{DOMAIN}_call_declined"
 EVENT_CALL_MISSED: Final = f"{DOMAIN}_call_missed"
 EVENT_CALL_ENDED: Final = f"{DOMAIN}_call_ended"
+# One phone confirmed or declined a call with a single screen.
+EVENT_CALL_FEEDBACK: Final = f"{DOMAIN}_call_feedback"
 EVENT_ACTION_EXECUTED: Final = f"{DOMAIN}_action_executed"
 # Latency of a traced call on one phone (see timing.py).
 EVENT_CALL_TIMING: Final = f"{DOMAIN}_call_timing"

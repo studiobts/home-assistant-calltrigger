@@ -40,6 +40,7 @@ def call_record(call: Call, definition: CallDefinition) -> dict[str, Any]:
     return call.as_dict() | {
         "definition_name": definition.get("name", call.definition_id),
         "declined_by": sorted(call.declined_by),
+        "feedback": call.feedback,
         "escalated": call.escalated,
         "timing": call.timing,
     }

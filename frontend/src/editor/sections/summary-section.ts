@@ -1,6 +1,7 @@
 // Last step: what the call does, and its screens as the phone shows them.
 
 import { css, html, nothing, type PropertyValues } from "lit";
+import { savedForm, screensOf } from "../../designer/blocks.ts";
 import type { PhoneModel } from "../../designer/devices/devices.ts";
 import { elementsOf, mainPage } from "../../designer/model.ts";
 import "../../designer/phone-picker";
@@ -75,18 +76,19 @@ export class CbSummarySection extends SectionBase {
 
   private _design(): string {
     const d = this.definition;
-    return (["ringing", "active"] as const)
+    return screensOf(d)
       .map((screen) => {
         const page = mainPage(d.screens[screen]);
         const blocks = elementsOf(page.portrait).length;
         const background = page.portrait.background?.type;
-        return `${screen === "ringing" ? "Ringing" : "Active call"}: ${blocks} block(s)${background ? `, ${background} background` : ""}, landscape ${page.landscape ? "custom" : "automatic"}`;
+        return `${d.options.single_screen ? "Single screen" : screen === "ringing" ? "Ringing" : "Active call"}: ${blocks} block(s)${background ? `, ${background} background` : ""}, landscape ${page.landscape ? "custom" : "automatic"}`;
       })
       .join(" · ");
   }
 
   protected override render() {
-    const d = this.definition;
+    const d = savedForm(this.definition);
+    const single = !!d.options.single_screen;
     const buttons = d.actions.map((a) => `${a.label} (${ACTION_KINDS.find(([k]) => k === a.kind)?.[1] ?? a.kind})`);
     const sections: [StepId, string, string[]][] = [
       ["general", "Call", [`${d.name} (${d.id}) · priority ${d.priority}${d.enabled ? "" : " · disabled"}`]],
@@ -99,9 +101,9 @@ export class CbSummarySection extends SectionBase {
         "recipients",
         "Recipients & ring",
         [
-          `${this._recipients()} for ${d.ring.timeout} s${d.ring.broadcast ? ", also after an answer" : ""}`,
+          `${this._recipients()} for ${d.ring.timeout} s${d.ring.broadcast ? `, also after ${single ? "a confirmation" : "an answer"}` : ""}`,
           d.ring.escalation ? `Escalation after ${d.ring.timeout} s, for ${d.ring.escalation.timeout} s` : "No escalation",
-          `Audio after the answer: ${d.options.audio_output === "earpiece" ? "earpiece" : "loudspeaker"}`,
+          ...(single ? [] : [`Audio after the answer: ${d.options.audio_output === "earpiece" ? "earpiece" : "loudspeaker"}`]),
         ],
       ],
       ["design", "Design", [this._design()]],
@@ -134,11 +136,13 @@ export class CbSummarySection extends SectionBase {
         </div>
         <div class="preview">
           <div class="toolbar">
-            <div class="seg" role="group" aria-label="Screen">
-              ${(["ringing", "active"] as const).map(
-                (s) => html`<button aria-pressed=${this._screen === s} @click=${() => (this._screen = s)}>${s === "ringing" ? "Ringing" : "Active call"}</button>`,
-              )}
-            </div>
+            ${single
+              ? nothing
+              : html`<div class="seg" role="group" aria-label="Screen">
+                  ${screensOf(d).map(
+                    (s) => html`<button aria-pressed=${this._screen === s} @click=${() => (this._screen = s)}>${s === "ringing" ? "Ringing" : "Active call"}</button>`,
+                  )}
+                </div>`}
             <div class="seg" role="group" aria-label="Orientation">
               ${(["portrait", "landscape"] as const).map(
                 (o) => html`<button aria-pressed=${this._orientation === o} @click=${() => (this._orientation = o)}>${o === "portrait" ? "Portrait" : "Landscape"}</button>`,

@@ -16,7 +16,7 @@ import type {
   ScreenName,
   Zone,
 } from "../types";
-import { BACKGROUND_TYPES, BLOCKS, SPEECH_RINGING_NOTE, actionOf, blockInfo, canAdd, newBackground, newBlock, prune } from "./blocks.ts";
+import { BACKGROUND_TYPES, BLOCKS, SPEECH_RINGING_NOTE, SPEECH_SINGLE_NOTE, actionOf, blockInfo, canAdd, newBackground, newBlock, prune, screensOf } from "./blocks.ts";
 import type { PhoneModel } from "./devices/devices.ts";
 import {
   MAX_COLUMNS,
@@ -147,6 +147,7 @@ export class CbDesigner extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
+    if (!screensOf(this.definition).includes(this._screen)) this._screen = "ringing";
     // A selection that no longer exists (undo, another layout) goes.
     if ((changed.has("definition") || changed.has("_screen") || changed.has("_orientation")) && this._selection) {
       const { kind, id } = this._selection;
@@ -555,11 +556,13 @@ export class CbDesigner extends LitElement {
 
         <section class="col stage" aria-label="Phone">
           <div class="toolbar">
-            <div class="seg" role="group" aria-label="Screen">
-              ${(["ringing", "active"] as const).map(
-                (s) => html`<button aria-pressed=${this._screen === s} @click=${() => (this._screen = s)}>${s === "ringing" ? "Ringing" : "Active call"}</button>`,
-              )}
-            </div>
+            ${this.definition.options.single_screen
+              ? nothing
+              : html`<div class="seg" role="group" aria-label="Screen">
+                  ${screensOf(this.definition).map(
+                    (s) => html`<button aria-pressed=${this._screen === s} @click=${() => (this._screen = s)}>${s === "ringing" ? "Ringing" : "Active call"}</button>`,
+                  )}
+                </div>`}
             <div class="seg" role="group" aria-label="Orientation">
               ${(["portrait", "landscape"] as const).map(
                 (o) => html`<button aria-pressed=${this._orientation === o} @click=${() => (this._orientation = o)}>${o === "portrait" ? "Portrait" : "Landscape"}</button>`,
@@ -639,7 +642,7 @@ export class CbDesigner extends LitElement {
     }
     if (sel?.kind === "zone") {
       const zone = sel.id as Zone;
-      const where = { top: "under the call name", middle: "centred in the free space, scrolling if it does not fit", bottom: "above the answer buttons" }[zone];
+      const where = { top: "under the call name", middle: "centred in the free space, scrolling if it does not fit", bottom: "above the call buttons" }[zone];
       return html`<p class="hint"><b>${ZONE_LABELS[zone]} zone</b> · ${where}. ${layout.zones[zone].length} row(s).</p>
         <h4>Add an empty row</h4>
         <div class="acts">
@@ -712,7 +715,7 @@ export class CbDesigner extends LitElement {
     const action = element.type === "button" ? actionOf(this.definition, element) : undefined;
     return html`
       <p class="hint"><b>${blockInfo(element.type).label}</b> · ${ZONE_LABELS[place.zone]} zone, row ${place.index + 1}, column ${place.column + 1}</p>
-      ${addable ? nothing : html`<p class="hint">${SPEECH_RINGING_NOTE}</p>`}
+      ${addable ? nothing : html`<p class="hint">${this.definition.options.single_screen ? SPEECH_SINGLE_NOTE : SPEECH_RINGING_NOTE}</p>`}
       ${form(this.hass, f.schema, f.data, f.labels, (v) => this._change(f.apply(v), `block:${element.id}`), f.helpers)}
       ${action?.kind === "perform"
         ? html`<h4>Action</h4>

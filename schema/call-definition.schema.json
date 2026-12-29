@@ -118,6 +118,11 @@
             "earpiece"
           ],
           "description": "Where the call plays once answered (speech, camera audio) when no headset is connected; each phone can choose another one. Missing: speaker."
+        },
+        "single_screen": {
+          "type": "boolean",
+          "default": false,
+          "description": "One screen: the phone confirms or declines and no active call screen opens. screens.active is then a copy of screens.ringing, kept only for the app versions released before this option (0.3.0 and earlier)."
         }
       }
     }
