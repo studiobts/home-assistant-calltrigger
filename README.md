@@ -29,7 +29,7 @@ tablets. Install it on every phone that should ring.
 The app is free to use, with optional [Pro features](#free-and-pro).
 
 The official guide and all other information are on
-**[calltrigger.app](https://www.calltrigger.app)**.
+**[calltrigger.app](https://www.calltrigger.app/?utm_source=github&utm_medium=referral&utm_campaign=readme&utm_content=website)**.
 
 ## Installation
 
@@ -51,7 +51,7 @@ Requires Home Assistant 2026.3 or later.
 
 There is a single config entry and it has no options: everything is
 configured from the panel. Step-by-step instructions, with screenshots, are in
-the [installation guide](https://www.calltrigger.app/setup).
+the [installation guide](https://www.calltrigger.app/setup?utm_source=github&utm_medium=referral&utm_campaign=readme&utm_content=installation_guide).
 
 ## Free and Pro
 
