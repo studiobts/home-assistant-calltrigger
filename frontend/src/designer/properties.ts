@@ -278,6 +278,8 @@ export const blockForm = (d: CallDefinition, e: ScreenElement, put: PutElement):
       };
     case "button": {
       const action = actionOf(d, e)!;
+      // With a single screen the Confirm button of the call takes it over.
+      const kinds = ACTION_KINDS.filter(([kind]) => kind !== "acknowledge" || action.kind === kind || !d.options.single_screen);
       const appSide = action.kind === "tel" || action.kind === "url";
       return {
         ...base,
@@ -286,7 +288,7 @@ export const blockForm = (d: CallDefinition, e: ScreenElement, put: PutElement):
           { name: "icon", selector: { icon: {} } },
           { name: "color", selector: { color_rgb: {} } },
           { name: "text_color", selector: { color_rgb: {} } },
-          { name: "kind", selector: select(ACTION_KINDS) },
+          { name: "kind", selector: select(kinds) },
           ...(appSide ? [{ name: "target", selector: { text: { type: action.kind === "tel" ? "tel" : "url" } } }] : []),
           ...(action.kind === "perform" || action.kind === "script" ? [{ name: "requires_code", selector: { boolean: {} } }] : []),
           { name: "close_call_after", selector: { boolean: {} } },

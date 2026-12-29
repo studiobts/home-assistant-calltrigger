@@ -222,6 +222,8 @@ export interface CallDefinition {
     automation_only?: boolean;
     /** Where the call plays once answered, without a headset. Missing: speaker. */
     audio_output?: AudioOutput;
+    /** One screen: the phone confirms or declines, no active call screen opens. Missing: two screens. */
+    single_screen?: boolean;
   };
 }
 
@@ -264,6 +266,8 @@ export interface CallRecord {
   device_ids: string[];
   answered_by: string | null;
   answered_by_name: string | null;
+  /** Single screen calls: what each phone replied, by device id. Missing in the calls saved by earlier versions. */
+  feedback?: Record<string, { name: string; feedback: "confirmed" | "declined"; at: string }>;
   /** Name of the call when it happened (it may have been renamed or deleted since). */
   definition_name: string;
   /** Latency trace, when tracing was on when the call started. */

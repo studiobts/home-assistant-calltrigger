@@ -8,6 +8,7 @@ be able to run: triggers, conditions and the scripts of the buttons.
 
 from __future__ import annotations
 
+import copy
 from typing import Any
 
 import voluptuous as vol
@@ -16,7 +17,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 import homeassistant.helpers.config_validation as cv
 
-from .models import CallDefinition
+from .models import CallDefinition, is_single_screen
 from .screens import SCREENS_SCHEMA, iter_elements
 from .triggers import async_validate_conditions, async_validate_triggers
 
@@ -121,6 +122,9 @@ DEFINITION_SCHEMA = vol.Schema(
             # Where the call plays once answered, without a headset. Missing in
             # the calls saved before it existed: the app uses the loudspeaker.
             vol.Optional("audio_output"): vol.In(["speaker", "earpiece"]),
+            # No active call screen after an answer. Missing in the calls saved
+            # before it existed: two screens.
+            vol.Optional("single_screen"): bool,
         },
     }
 )
@@ -136,6 +140,8 @@ async def async_validate_definition(
         definition = DEFINITION_SCHEMA(definition)
     except vol.Invalid as err:
         raise InvalidDefinition(str(err)) from err
+    if is_single_screen(definition):
+        _fill_active_screen(definition)
     _validate_references(definition)
     _validate_targets(definition)
     try:
@@ -160,6 +166,22 @@ async def async_validate_definition(
                     f"Action {action['label']}: choose an existing script"
                 )
     return definition
+
+
+def _fill_active_screen(definition: CallDefinition) -> None:
+    """Send the only screen of a single screen call as the active one too.
+
+    The second screen is redundant: an app that knows ``single_screen`` never
+    opens it. It is there only for the app versions released before the option
+    (0.3.0 and earlier), which always read ``screens.active`` once the call is
+    answered and cannot show a call without it: they show the same screen
+    again. When no phone uses those versions any more, this copy can be removed
+    and ``screens.active`` left out of these calls.
+    """
+    definition["screens"]["active"] = copy.deepcopy(definition["screens"]["ringing"])
+    # The buttons too: they must work on both copies.
+    for action in definition["actions"]:
+        action["visible_in"] = ["ringing", "active"]
 
 
 def _selects_devices(targets: dict | None) -> bool:

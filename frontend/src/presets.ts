@@ -25,19 +25,21 @@ export interface CallTypeInfo {
   description: string;
   /** Default: speaker. A warning without a camera is heard with the phone at the ear. */
   audio?: AudioOutput;
+  /** Nothing more to see or hear after the answer: the phone only confirms or declines. */
+  single?: boolean;
 }
 
 export const CALL_TYPES: Record<CallType, CallTypeInfo> = {
   doorbell: { label: "Doorbell", icon: "mdi:doorbell-video", priority: "high", description: "Live camera, open the door." },
   gate: { label: "Gate / access", icon: "mdi:gate", priority: "normal", description: "Live camera, open the gate." },
-  delivery: { label: "Delivery", icon: "mdi:package-variant", priority: "normal", description: "Camera picture and a message." },
+  delivery: { label: "Delivery", icon: "mdi:package-variant", priority: "normal", description: "Camera picture and a message.", single: true },
   person: { label: "Person / vehicle detected", icon: "mdi:account-eye", priority: "normal", description: "Live camera of the detection." },
   intrusion: { label: "Intrusion alarm", icon: "mdi:shield-alert", priority: "critical", description: "Live camera, take over, disarm with a code." },
   sos: { label: "SOS / assistance", icon: "mdi:account-alert", priority: "critical", description: "Large warning, take over.", audio: "earpiece" },
-  fire: { label: "Fire / smoke", icon: "mdi:fire-alert", priority: "critical", description: "Large warning, take over.", audio: "earpiece" },
-  gas: { label: "Gas / CO", icon: "mdi:molecule-co", priority: "critical", description: "Large warning, take over.", audio: "earpiece" },
-  flood: { label: "Water leak", icon: "mdi:water-alert", priority: "high", description: "Large warning, take over.", audio: "earpiece" },
-  fault: { label: "Critical fault", icon: "mdi:alert-octagon", priority: "high", description: "Warning with the state of an entity.", audio: "earpiece" },
+  fire: { label: "Fire / smoke", icon: "mdi:fire-alert", priority: "critical", description: "Large warning, to confirm.", audio: "earpiece", single: true },
+  gas: { label: "Gas / CO", icon: "mdi:molecule-co", priority: "critical", description: "Large warning, to confirm.", audio: "earpiece", single: true },
+  flood: { label: "Water leak", icon: "mdi:water-alert", priority: "high", description: "Large warning, to confirm.", audio: "earpiece", single: true },
+  fault: { label: "Critical fault", icon: "mdi:alert-octagon", priority: "high", description: "Warning with the state of an entity.", audio: "earpiece", single: true },
   custom: { label: "Custom", icon: "mdi:phone-ring", priority: "normal", description: "A simple screen to build your own." },
 };
 
@@ -131,6 +133,13 @@ const alarm = (message: string, withCamera: boolean, code: boolean): Starter => 
   };
 };
 
+/** Single screen: Confirm takes the call over, so no button is needed. */
+const warning = (message: string): Starter => {
+  const d = new Design();
+  const screen = singlePage(d.layout({ top: [[text(d, message, "xl", "#ff8a80", 700)]], middle: [[d.block("entity")]] }));
+  return { screens: { ringing: screen, active: structuredClone(screen) }, data_sources: d.sources, actions: d.actions };
+};
+
 const custom = (): Starter => {
   const d = new Design();
   return {
@@ -148,11 +157,9 @@ const STARTERS: Record<CallType, () => Starter> = {
   gate: () => camera("Someone is at the gate", "Open the gate"),
   delivery: () => {
     const d = new Design();
+    const screen = singlePage(d.layout({ top: [[text(d, "A delivery has arrived", "m")]] }, d.background("snapshot")));
     return {
-      screens: {
-        ringing: singlePage(d.layout({ top: [[text(d, "A delivery has arrived", "m")]] }, d.background("snapshot"))),
-        active: singlePage(d.layout({ middle: [[d.block("snapshot")]] })),
-      },
+      screens: { ringing: screen, active: structuredClone(screen) },
       data_sources: d.sources,
       actions: d.actions,
     };
@@ -160,10 +167,10 @@ const STARTERS: Record<CallType, () => Starter> = {
   person: () => camera("Someone has been detected", null),
   intrusion: () => alarm("Intrusion detected", true, true),
   sos: () => alarm("Assistance requested", false, false),
-  fire: () => alarm("Smoke detected", false, false),
-  gas: () => alarm("Gas detected", false, false),
-  flood: () => alarm("Water leak", false, false),
-  fault: () => alarm("Critical fault", false, false),
+  fire: () => warning("Smoke detected"),
+  gas: () => warning("Gas detected"),
+  flood: () => warning("Water leak"),
+  fault: () => warning("Critical fault"),
   custom,
 };
 
@@ -177,7 +184,7 @@ export const blankDefinition = (id: string): CallDefinition => ({
   conditions: [],
   targets: { device_ids: [], user_ids: [] },
   ring: { timeout: 30, cooldown: 10, broadcast: false, escalation: null },
-  options: { automation_only: false, audio_output: "speaker" },
+  options: { automation_only: false, audio_output: "speaker", single_screen: false },
   ...custom(),
 });
 
@@ -190,6 +197,6 @@ export const applyType = (d: CallDefinition, type: CallType, previous: CallType 
     ...STARTERS[type](),
     name: keepName ? d.name : info.label,
     priority: info.priority,
-    options: { ...d.options, audio_output: info.audio ?? "speaker" },
+    options: { ...d.options, audio_output: info.audio ?? "speaker", single_screen: info.single ?? false },
   };
 };

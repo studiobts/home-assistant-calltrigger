@@ -3,10 +3,10 @@
 // Triggers, conditions, actions and templates are checked by Home Assistant
 // itself, so its own error messages are shown.
 
-import { actionOf, blockInfo, layoutsOf, sourceOf } from "../designer/blocks.ts";
+import { actionOf, blockInfo, layoutsOf, savedForm, screensOf, sourceOf } from "../designer/blocks.ts";
 import { ZONES } from "../designer/model.ts";
 import { ZONE_LABELS } from "../designer/preview";
-import type { Background, CallDefinition, HomeAssistant, ScreenElement } from "../types";
+import type { Background, CallDefinition, HomeAssistant, ScreenElement, ScreenName } from "../types";
 
 export type StepId = "type" | "general" | "activation" | "recipients" | "design" | "summary";
 
@@ -113,9 +113,13 @@ const blockProblem = (e: ScreenElement | Background, d: CallDefinition): string 
   }
 };
 
-const design = async (hass: HomeAssistant, d: CallDefinition): Promise<Problems> => {
+const SCREEN_LABELS: Record<ScreenName, string> = { ringing: "Ringing", active: "Active call" };
+
+const design = async (hass: HomeAssistant, draft: CallDefinition): Promise<Problems> => {
   const problems: Problems = [];
-  for (const [screen, screenLabel] of [["ringing", "Ringing"], ["active", "Active call"]] as const) {
+  const d = savedForm(draft);
+  for (const screen of screensOf(d)) {
+    const screenLabel = SCREEN_LABELS[screen];
     const { pages } = d.screens[screen];
     for (const layout of layoutsOf(d.screens[screen])) {
       const index = pages.findIndex((p) => p.portrait === layout || p.landscape === layout);

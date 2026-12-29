@@ -21,6 +21,7 @@ from .const import (
     EVENT_CALL_ANSWERED,
     EVENT_CALL_DECLINED,
     EVENT_CALL_ENDED,
+    EVENT_CALL_FEEDBACK,
     EVENT_CALL_MISSED,
     EVENT_CALL_STARTED,
     EVENT_CALL_TIMING,
@@ -65,6 +66,8 @@ def async_describe_events(
             message = (
                 f"answered by {name} on {phone}" if name else f"answered on {phone}"
             )
+        elif event_type == EVENT_CALL_FEEDBACK:
+            message = f"{data['feedback']} by {data['name']} on {phone}"
         elif event_type == EVENT_CALL_ENDED:
             message = f"ended ({data.get('final_state')})"
         elif event_type == EVENT_ACTION_EXECUTED:
@@ -95,6 +98,7 @@ def async_describe_events(
         EVENT_CALL_DECLINED,
         EVENT_CALL_MISSED,
         EVENT_CALL_ENDED,
+        EVENT_CALL_FEEDBACK,
         EVENT_ACTION_EXECUTED,
         EVENT_CALL_TIMING,
     ):

@@ -2,7 +2,7 @@
 
 import { html } from "lit";
 import { form, options, type FormData } from "../../components/form";
-import { AUDIO_PRO_NOTE, BROADCAST_PRO_NOTE, ESCALATION_PRO_NOTE } from "../../plans";
+import { AUDIO_PRO_NOTE, BROADCAST_PRO_NOTE, ESCALATION_PRO_NOTE, FEEDBACK_PRO_NOTE } from "../../plans";
 import { afterRecipientsEdit, recipientsWarning, withoutLostDevices } from "../recipients.ts";
 import { AUDIO_OUTPUTS } from "../../presets";
 import type { CallDefinition } from "../../types";
@@ -30,6 +30,18 @@ const HELPERS = {
   escalation: ESCALATION_PRO_NOTE,
 };
 
+/** Texts of a call with a single screen: phones confirm instead of answering. */
+const SINGLE_LABELS = {
+  ...LABELS,
+  broadcast: "Keep ringing on the other devices after a confirmation",
+  escalation: "If nobody confirms, call other recipients",
+};
+
+const SINGLE_HELPERS = {
+  ...HELPERS,
+  broadcast: `Every phone confirms or declines on its own; the call ends when all did, or at the ring timeout. ${FEEDBACK_PRO_NOTE}`,
+};
+
 export class CbRecipientsSection extends SectionBase {
   private _onChange(v: FormData): void {
     const ring = this.definition.ring;
@@ -52,13 +64,18 @@ export class CbRecipientsSection extends SectionBase {
             }
           : null,
       },
-      options: { ...this.definition.options, audio_output: v.audio_output },
+      options: {
+        ...this.definition.options,
+        // Not in the form of a single screen call: its value stays.
+        ...(v.audio_output ? { audio_output: v.audio_output } : {}),
+      },
     };
     this.patch(afterRecipientsEdit(this.definition, edited, this.devices));
   }
 
   protected override render() {
     const { targets, ring } = this.definition;
+    const single = !!this.definition.options.single_screen;
     const escalation = ring.escalation;
     const select = (choices: [string, string][]) => ({
       select: { multiple: true, mode: "list", options: choices.map(([value, label]) => ({ value, label })) },
@@ -88,7 +105,10 @@ export class CbRecipientsSection extends SectionBase {
           ]),
       { name: "timeout", required: true, selector: seconds(5, 600) },
       { name: "cooldown", required: true, selector: seconds(0, 3600) },
-      { name: "audio_output", required: true, selector: { select: { mode: "dropdown", options: options(AUDIO_OUTPUTS) } } },
+      // With a single screen nothing plays: there is no answered call.
+      ...(single
+        ? []
+        : [{ name: "audio_output", required: true, selector: { select: { mode: "dropdown", options: options(AUDIO_OUTPUTS) } } }]),
       { name: "broadcast", selector: { boolean: {} } },
       { name: "escalation", selector: { boolean: {} } },
       ...(escalation
@@ -124,7 +144,7 @@ export class CbRecipientsSection extends SectionBase {
           </p>`
         : ""}
       ${this.deviceOptions.length ? "" : html`<p class="hint">No phone paired yet: pair one from the Devices tab.</p>`}
-      ${form(this.hass, schema, data, LABELS, (v) => this._onChange(v), HELPERS)}
+      ${form(this.hass, schema, data, single ? SINGLE_LABELS : LABELS, (v) => this._onChange(v), single ? SINGLE_HELPERS : HELPERS)}
     `;
   }
 }

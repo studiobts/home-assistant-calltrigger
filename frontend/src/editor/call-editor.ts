@@ -6,6 +6,7 @@
 
 import { LitElement, css, html, type PropertyValues } from "lit";
 import { api } from "../api";
+import { savedForm } from "../designer/blocks.ts";
 import "../designer/designer";
 import type { PhoneModel } from "../designer/devices/devices.ts";
 import { defaultPhone, resolvePhone } from "../designer/phone-picker";
@@ -190,7 +191,7 @@ export class CbCallEditor extends LitElement {
         return;
       }
       // Home Assistant validates again what it has to run.
-      await api.saveDefinition(this.hass, this._draft);
+      await api.saveDefinition(this.hass, savedForm(this._draft));
       this._close();
     });
   }
