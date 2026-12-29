@@ -22,8 +22,11 @@ tablets. Install it on every phone that should ring.
   </a>
 </p>
 
-The app is free to use, with optional [Pro features](#free-and-pro). An iOS
-version is not available yet.
+> **Have an iPhone?** The iOS version isn't here yet.
+> **[Sign up on calltrigger.app](https://www.calltrigger.app/contact?reason=ios&utm_source=github&utm_medium=referral&utm_campaign=ios_waitlist&utm_content=readme)**
+> and you'll be the first to know when it launches.
+
+The app is free to use, with optional [Pro features](#free-and-pro).
 
 The official guide and all other information are on
 **[calltrigger.app](https://www.calltrigger.app)**.
@@ -32,7 +35,12 @@ The official guide and all other information are on
 
 Requires Home Assistant 2026.3 or later.
 
-1. Add this repository to HACS as a custom repository (category: Integration).
+1. Add this repository to Home Assistant:
+   - **Home Assistant 2026.11 or later**: Settings → Marketplace →
+     **Add from link**, and paste
+     `https://github.com/studiobts/home-assistant-calltrigger`.
+   - **Home Assistant 2026.3 to 2026.10**: add the same address to
+     [HACS](https://hacs.xyz) as a custom repository (category: Integration).
 2. Install **CallTrigger** and restart Home Assistant.
 3. Settings → Devices & services → Add integration → **CallTrigger**.
 4. Install the **CallTrigger** app on the phone from
