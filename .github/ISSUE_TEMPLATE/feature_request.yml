@@ -1,6 +1,7 @@
 name: Feature request
 description: Suggest something new for the integration or the mobile app
 labels: ["enhancement"]
+assignees: ["studiobts"]
 body:
   - type: markdown
     attributes:
